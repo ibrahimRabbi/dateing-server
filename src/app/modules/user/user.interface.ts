@@ -8,15 +8,15 @@ export type Taddress = {
 export type Tuser = {
     name: string,
     email: string,
-    phoneNumber: number,
+    phoneNumber: string,
     password: string,
     profileImage: string,
     photos: string[],
     address: Taddress,
-    birthDay: Date,
+    birthday: Date,
     age: number,
     gender: 'male' | 'female',
-    height: { unit: 'cm' | 'ft', value: number },
+    height: { unit: 'cm' | 'ft', value: string },
     orientation: 'loseWeight' | 'maintainWeight' | 'gainWeight' | 'notSpecified',
     relationshipStatus: 'single' | 'married' | 'complicated' | 'preferNotToSay' | 'divorced' | 'widowed' | 'separated' | 'inARelationship' | 'engaged',
     aboutMe: string,
@@ -29,6 +29,7 @@ export type Tuser = {
         youtube?: string,
         website?: string,
     },
+    friends: Types.ObjectId[];
     savedUser: Types.ObjectId[];
     blockedUsers: Types.ObjectId[];
     blockedMe: Types.ObjectId[];
@@ -36,8 +37,15 @@ export type Tuser = {
     expiredAt: Date | null;
     subscriptionStatus: 'active' | 'inactive';
     transectionId?: string | null;
-    topUp: number
     role: 'user' | 'admin';
+    flowers: 1 | 3 | 'unlimited';
+    rings: 1 | 3 | 'unlimited';
+    like : [Types.ObjectId];
+    likedMe : [Types.ObjectId]
+    dislike : [Types.ObjectId];
+    dislikedMe : [Types.ObjectId]
+    fcmToken : string;
+    isCompelete: boolean;
     isEmailVerified: boolean;
     isDeleted: boolean;
     isActive: boolean

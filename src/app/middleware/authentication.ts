@@ -12,8 +12,9 @@ export const authentication = async (req: Request, res: Response, next: NextFunc
 
     try {
         const authHeader = req.headers.authorization;
+
         if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({ message: "Unauthorized: No token provided" });
+             throw new Error("Unauthorized: No token provided");  
         }
 
 
@@ -33,7 +34,7 @@ export const authentication = async (req: Request, res: Response, next: NextFunc
         const findUser = await userModel.findOne({
             email: (decodeUser as JwtPayload).email,
             isDeleted: { $ne: true }
-        })
+        }).populate('likedMe' , 'name email profileImage').populate('like' , 'name email profileImage').select('-password -transectionId -isDeleted -isEmailVerified -isActive')
 
         if (!findUser) {
             throw new Error('unauthorized user')

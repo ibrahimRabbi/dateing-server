@@ -13,5 +13,5 @@ exports.envData = {
     secretKey: process.env.SECRET_KEY,
     databaseUrl: process.env.DATABASE_URL,
     email: process.env.EMAIL,
-    emailPassword: process.env.EMAIL_PASSWORD
+    emailPassword: process.env.EMAIL_PASSWORD,
 };

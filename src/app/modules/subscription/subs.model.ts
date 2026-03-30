@@ -8,6 +8,7 @@ const subscriptionSchema = new Schema<Tsubscription>({
             values: ['premium', 'basic', 'trial'],
             message: '{VALUE} is invalid subscription plan',
         },
+        unique : true,
         required: [true, 'Subscription plan is required'],
     },
     duration: {
@@ -22,10 +23,31 @@ const subscriptionSchema = new Schema<Tsubscription>({
         type: Number,
         required: [true, 'Subscription price is required'],
         min: [0, 'Price cannot be negative'],
+        unique : true,
     },
    features: {
         type: [String],
         required: [true, 'Subscription description is required'],
+    },
+
+    rings: {
+        type: Schema.Types.Mixed,
+        enum: {
+            values: [1, 3, 'unlimited'],
+            message: '{VALUE} is invalid number of rings',
+        },
+        required: [true, 'Number of rings is required'],
+        min: [1, 'Rings cannot be negative'],
+    },
+
+    flowers: {
+        type: Schema.Types.Mixed,
+        enum: {
+            values: [1, 3, 'unlimited'],        
+            message: '{VALUE} is invalid number of flowers',
+        },
+        required: [true, 'Number of flowers is required'],
+        min: [1, 'Flowers cannot be negative'],
     },
     isDeleted: {
         type: Boolean,

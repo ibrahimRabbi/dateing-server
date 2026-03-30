@@ -5,10 +5,12 @@ import { catchAsync } from "../../helper/catchAsync";
 
 
 export const createSettingsController: RequestHandler = catchAsync(async (req, res, next) => {
-
+    console.log(req.user)
     if (req.user.role !== 'admin') {
         throw new Error("unauthorized to create settings");
     }
+
+
 
     const createdSettings = await SettingsModel.create(req.body);
     if (!createdSettings) {
@@ -22,10 +24,23 @@ export const createSettingsController: RequestHandler = catchAsync(async (req, r
     });
 })
 
-
 export const getSettingsController: RequestHandler = catchAsync(async (req, res, next) => {
 
-    const createdSettings = await SettingsModel.findById(req.params.id);
+    const createdSettings = await SettingsModel.findOne({ queryField: req.params.title });
+    if (!createdSettings) {
+        throw new Error("Failed to get settings");
+    }
+    res.status(status.OK).json({
+        success: true,
+        code: status.OK,
+        message: "Settings retrived successfully",
+        data: createdSettings
+    });
+})
+
+export const getAllSettingsController: RequestHandler = catchAsync(async (req, res, next) => {
+
+    const createdSettings = await SettingsModel.find();
     if (!createdSettings) {
         throw new Error("Failed to create settings");
     }
@@ -37,20 +52,18 @@ export const getSettingsController: RequestHandler = catchAsync(async (req, res,
     });
 })
 
-
-
 export const updateSettingsController: RequestHandler = catchAsync(async (req, res, next) => {
 
     if (req.user.role !== 'admin') {
         throw new Error("unauthorized to update settings");
     }
 
-    if (!req.body?.setting_title) {
-        throw new Error("Setting title is required for update");
+    if (!req.params?.queryField) {
+        throw new Error("queryField is required for update");
     }
-    
+
     const updateSettings = await SettingsModel.findOneAndUpdate(
-        { setting_title: req.body?.setting_title },
+        { queryField: req.params?.queryField },
         { value: req.body.value },
         { new: true, runValidators: true }
     );

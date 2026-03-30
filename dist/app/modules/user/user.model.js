@@ -57,14 +57,10 @@ const userSchema = new mongoose_1.Schema({
         validate: [validator_1.default.isEmail, 'Invalid email format'],
     },
     phoneNumber: {
-        type: Number,
-        required: [true, 'Phone number is required'],
-        validate: {
-            validator: function (value) {
-                return /^(\+\d{1,3}[- ]?)?\d{10}$/.test(value.toString());
-            },
-            message: 'Invalid phone number format',
-        },
+        type: String,
+        unique: true,
+        required: true
+        // match: [/^\d{11,13}$/, 'Phone number must be at least 11 digits'],
     },
     password: {
         type: String,
@@ -74,17 +70,10 @@ const userSchema = new mongoose_1.Schema({
             /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/,
             'Password must include uppercase, lowercase, number, and special character'
         ],
-        select: false
     },
     profileImage: {
         type: String,
-        default: 'https://res.cloudinary.com/dymnrefpr/image/upload/v1757822614/qzvkz2mczodyvwasqtlk.jpg',
-        validate: {
-            validator: function (value) {
-                return /^(https?:\/\/.*\.(?:png|jpg|jpeg|gif|webp))$/.test(value);
-            },
-            message: 'Invalid profile image URL',
-        },
+        default: null
     },
     photos: [{
             type: String,
@@ -104,19 +93,18 @@ const userSchema = new mongoose_1.Schema({
             coordinates: [0, 0]
         }
     },
-    birthDay: {
+    birthday: {
         type: Date,
         default: null,
     },
-    age: { type: Number, default: null },
+    age: {
+        type: Number,
+        default: null
+    },
     gender: {
         type: String,
-        required: [true, 'Gender is required'],
-        enum: {
-            values: ['male', 'female'],
-            message: '{VALUE} is not a valid gender',
-        },
-        default: "male"
+        enum: ['male', 'female'],
+        default: null
     },
     height: {
         unit: {
@@ -128,31 +116,13 @@ const userSchema = new mongoose_1.Schema({
             default: 'cm'
         },
         value: {
-            type: Number,
-            default: 0,
+            type: String,
+            default: '0',
         },
-    },
-    orientation: {
-        type: String,
-        required: [true, 'Orientation is required'],
-        enum: {
-            values: ['loseWeight', 'maintainWeight', 'gainWeight', 'notSpecified'],
-            message: '{VALUE} is not a valid orientation',
-        },
-        default: 'notSpecified'
-    },
-    relationshipStatus: {
-        type: String,
-        required: [true, 'Relationship status is required'],
-        enum: {
-            values: ['single', 'married', 'complicated', 'preferNotToSay', 'divorced', 'widowed', 'separated', 'inARelationship', 'engaged'],
-            message: '{VALUE} is not a valid relationship status',
-        },
-        default: 'preferNotToSay'
     },
     aboutMe: {
         type: String,
-        default: '',
+        default: null
     },
     socialLinks: {
         facebook: String,
@@ -163,7 +133,18 @@ const userSchema = new mongoose_1.Schema({
         youtube: String,
         website: String,
     },
+    orientation: {
+        type: String,
+        enum: ['loseWeight', 'maintainWeight', 'gainWeight', 'notSpecified'],
+        default: null
+    },
+    relationshipStatus: {
+        type: String,
+        enum: ['single', 'married', 'complicated', 'preferNotToSay', 'divorced', 'widowed', 'separated', 'inARelationship', 'engaged'],
+        default: null
+    },
     savedUser: { type: [mongoose_1.Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    friends: { type: [mongoose_1.Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
     blockedUsers: [{
             type: mongoose_1.Schema.Types.ObjectId,
             ref: 'usersTrees',
@@ -178,7 +159,7 @@ const userSchema = new mongoose_1.Schema({
             values: ['basic', 'premium', 'trial'],
             message: '{VALUE} is not a valid plan type',
         },
-        default: 'basic'
+        default: 'trial'
     },
     expiredAt: {
         type: Date,
@@ -196,7 +177,31 @@ const userSchema = new mongoose_1.Schema({
         type: String,
         default: null,
     },
-    topUp: { type: Number, default: 0 },
+    rings: {
+        type: mongoose_1.Schema.Types.Mixed,
+        enum: {
+            values: [1, 3, 'unlimited'],
+            message: '{VALUE} is not a valid rings option',
+        },
+        default: 1,
+    },
+    flowers: {
+        type: mongoose_1.Schema.Types.Mixed,
+        enum: {
+            values: [1, 3, 'unlimited'],
+            message: '{VALUE} is not a valid flowers option',
+        },
+        default: 1,
+    },
+    like: { type: [mongoose_1.Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    likedMe: { type: [mongoose_1.Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    dislike: { type: [mongoose_1.Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    dislikedMe: { type: [mongoose_1.Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    fcmToken: {
+        type: String,
+        unique: true,
+        default: null,
+    },
     role: {
         type: String,
         required: [true, 'Role is required'],
@@ -218,13 +223,17 @@ const userSchema = new mongoose_1.Schema({
         type: Boolean,
         default: true,
     },
+    isCompelete: {
+        type: Boolean,
+        default: true,
+    },
 }, { timestamps: true, strict: 'throw' });
 userSchema.index({ address: '2dsphere' });
-userSchema.index({ email: 1 }, { unique: true });
+// userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ phoneNumber: 1 }, { unique: true });
 userSchema.index({ role: 1 });
 userSchema.index({ isDeleted: 1 });
-userSchema.index({ planType: 1 });
+// userSchema.index({ planType: 1 });
 userSchema.index({ createdAt: -1 });
-const userModel = mongoose_1.default.model('usersTree', userSchema);
+const userModel = mongoose_1.default.model('usersTrees', userSchema);
 exports.default = userModel;

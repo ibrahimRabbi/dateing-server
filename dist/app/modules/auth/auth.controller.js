@@ -12,19 +12,17 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMyProfileController = exports.changePasswordController = exports.updateProfileController = exports.resetPasswordController = exports.verifyOtpController = exports.forgetPasswordController = exports.signInController = void 0;
+exports.getMyProfileController = exports.changePasswordController = exports.addAddressController = exports.updateProfileController = exports.resetPasswordController = exports.verifyOtpController = exports.forgetPasswordController = exports.signInController = void 0;
 const catchAsync_1 = require("../../helper/catchAsync");
 const http_status_1 = __importDefault(require("http-status"));
 const auth_service_1 = require("./auth.service");
 const user_model_1 = __importDefault(require("../user/user.model"));
+const calculateAge_1 = __importDefault(require("../../helper/calculateAge"));
+const config_1 = require("../../config/config");
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 exports.signInController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const signin = yield (0, auth_service_1.signInService)(req.body);
-    res.status(http_status_1.default.OK).json({
-        success: true,
-        status: http_status_1.default.OK,
-        message: "sign in successfully",
-        token: signin
-    });
+    res.status(http_status_1.default.OK).json(Object.assign({ success: true, status: http_status_1.default.OK, message: "sign in successfully" }, signin));
 }));
 exports.forgetPasswordController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const verificationToken = yield (0, auth_service_1.forgetPasswordService)(req);
@@ -32,7 +30,7 @@ exports.forgetPasswordController = (0, catchAsync_1.catchAsync)((req, res, next)
         success: true,
         status: http_status_1.default.OK,
         message: "we have sent email verification code to your email",
-        verificationToken
+        verificationToken: verificationToken
     });
 }));
 exports.verifyOtpController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
@@ -41,6 +39,7 @@ exports.verifyOtpController = (0, catchAsync_1.catchAsync)((req, res, next) => _
         success: true,
         status: http_status_1.default.OK,
         message: "otp verified successfully",
+        data: verifyOtp
     });
 }));
 exports.resetPasswordController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
@@ -57,7 +56,9 @@ exports.resetPasswordController = (0, catchAsync_1.catchAsync)((req, res, next) 
     });
 }));
 exports.updateProfileController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const updating = yield (0, auth_service_1.updateUserServices)(req);
+    var _a;
+    const data = Object.assign(Object.assign({}, req.body), { age: (0, calculateAge_1.default)((_a = req.body) === null || _a === void 0 ? void 0 : _a.birthday) });
+    const updating = yield (0, auth_service_1.updateUserServices)(req, data);
     if (!updating) {
         throw new Error('faild to update profile');
     }
@@ -66,6 +67,30 @@ exports.updateProfileController = (0, catchAsync_1.catchAsync)((req, res, next) 
         status: http_status_1.default.OK,
         message: "profile has been updated",
         data: updating
+    });
+}));
+exports.addAddressController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d;
+    if (!((_b = (_a = req.body) === null || _a === void 0 ? void 0 : _a.coordinates) === null || _b === void 0 ? void 0 : _b.length)) {
+        throw new Error('invalid Coordinates');
+    }
+    const updatingAdress = yield user_model_1.default.findByIdAndUpdate((_c = req.user) === null || _c === void 0 ? void 0 : _c._id, { address: { type: 'Point', coordinates: (_d = req.body) === null || _d === void 0 ? void 0 : _d.coordinates.reverse() }, isCompelete: true }, { new: true, runValidators: true, context: 'query' });
+    if (!updatingAdress) {
+        throw new Error('faild to update address');
+    }
+    const credentials = {
+        name: updatingAdress.name,
+        email: updatingAdress.email,
+        role: updatingAdress.role,
+        gender: updatingAdress.gender
+    };
+    const accessToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '12d' });
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: "Address has been updated",
+        token: accessToken,
+        data: updatingAdress
     });
 }));
 exports.changePasswordController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {

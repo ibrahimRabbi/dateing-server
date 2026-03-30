@@ -10,8 +10,9 @@ export const SubscriptionWillBeExpired = () => {
         const now = new Date();
 
         try {
-            const result = await userModel.updateMany({ subscriptionStatus: "active", expiredAt: { $lte: now } },
-                { $set: { subscriptionStatus: "inactive", planType: 'guest', expiredAt:null } },
+            const result = await userModel.updateMany(
+                { subscriptionStatus: "active", expiredAt: { $lte: now } },
+                { $set: { subscriptionStatus: "inactive", planType: 'trial', expiredAt: null } },
                 { runValidators: true, context: 'query' }
             );
 

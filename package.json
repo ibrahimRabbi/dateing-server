@@ -1,11 +1,12 @@
 {
-  "name": "freshbite-2",
+  "name": "kingmiles",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon dist/server.js",
-    "build": "tsc"
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "seed": "ts-node src/app/helper/seeder.ts"
   },
   "keywords": [],
   "author": "",
@@ -16,6 +17,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "firebase-admin": "^13.6.0",
     "fluent-ffmpeg": "^2.1.3",
     "http-status": "^2.1.0",
     "jsonwebtoken": "^9.0.2",
@@ -34,6 +36,7 @@
     "@types/multer": "^2.0.0",
     "@types/nodemailer": "^7.0.3",
     "@types/validator": "^13.15.4",
+    "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3"
   }
 }

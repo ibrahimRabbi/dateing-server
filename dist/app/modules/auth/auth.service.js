@@ -20,7 +20,7 @@ const otpGenarator_1 = require("../../helper/otpGenarator");
 const nodemailer_1 = __importDefault(require("nodemailer"));
 const emailTemplete_1 = require("../../helper/emailTemplete");
 const signInService = (payload) => __awaiter(void 0, void 0, void 0, function* () {
-    const checkExistancy = yield user_model_1.default.findOne({ email: payload.email }).select('name email gender password role isDeleted');
+    const checkExistancy = yield user_model_1.default.findOne({ email: payload.email, isDeleted: { $ne: true } }).populate('likedMe', 'name email profileImage').populate('like', 'name email profileImage').select('-transectionId -isDeleted -isEmailVerified -isActive');
     if (!checkExistancy) {
         throw new Error('user is not exist');
     }
@@ -30,6 +30,10 @@ const signInService = (payload) => __awaiter(void 0, void 0, void 0, function* (
     if (checkExistancy.isDeleted) {
         throw new Error('unthorized user');
     }
+    const updatingFcmToken = yield user_model_1.default.findByIdAndUpdate(checkExistancy === null || checkExistancy === void 0 ? void 0 : checkExistancy._id, { fcmToken: payload === null || payload === void 0 ? void 0 : payload.fcmToken }, { new: true, runValidators: true, context: 'query' });
+    if (!updatingFcmToken) {
+        throw new Error('faild to update fcm token');
+    }
     const credentials = {
         name: checkExistancy.name,
         email: checkExistancy.email,
@@ -38,11 +42,11 @@ const signInService = (payload) => __awaiter(void 0, void 0, void 0, function* (
     };
     if (payload.remember) {
         const accessToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '12d' });
-        return accessToken;
+        return { accessToken, data: checkExistancy };
     }
     else {
         const accessToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '1d' });
-        return accessToken;
+        return { accessToken, data: checkExistancy };
     }
 });
 exports.signInService = signInService;
@@ -115,26 +119,12 @@ const verifyOtpServices = (req) => __awaiter(void 0, void 0, void 0, function* (
     }
 });
 exports.verifyOtpServices = verifyOtpServices;
-const updateUserServices = (req) => __awaiter(void 0, void 0, void 0, function* () {
-    // const data = JSON.parse(req?.body.data)
+const updateUserServices = (req, data) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
-    // const imageNamePrefix = `${req?.user?.name}_${Math.random().toString().split('.')[1]}`;
-    // const imagePath = req.file?.path;
-    // if (imagePath) {
-    //     const result = await uploadImage(imagePath, imageNamePrefix);
-    //     data.profileImage = result.secure_url;
-    // }
-    const updating = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, req === null || req === void 0 ? void 0 : req.body, { new: true, runValidators: true, context: 'query' });
+    const updating = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, data, { new: true, runValidators: true, context: 'query' });
     if (!updating) {
         throw new Error('faild to update user');
     }
-    const credentials = {
-        name: updating.name,
-        email: updating.email,
-        role: updating.role,
-        gender: updating.gender
-    };
-    const accessToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '12d' });
-    return accessToken;
+    return updating;
 });
 exports.updateUserServices = updateUserServices;

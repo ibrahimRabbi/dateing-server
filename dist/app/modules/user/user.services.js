@@ -19,21 +19,21 @@ const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const otpGenarator_1 = require("../../helper/otpGenarator");
 const emailTemplete_1 = require("../../helper/emailTemplete");
 const user_model_1 = __importDefault(require("./user.model"));
-// const data: Tuser = {
-//         ...payload,
-//         age : calculateAge(payload?.birthDay),
-//         role: 'user',
-//     }
-//     data.address = {
-//         type: 'Point',
-//         coordinates: payload.address?.coordinates.reverse()
-//     }
-// const creating = await userModel.create(payload)
-// if (!creating) {
-//     throw new Error('faild to create user')
-// }
+const tempSave_model_1 = __importDefault(require("../tempSave/tempSave.model"));
 const createUserServices = (payload) => __awaiter(void 0, void 0, void 0, function* () {
     const otpCode = (0, otpGenarator_1.generateOtpCode)();
+    const checkExistancy = yield user_model_1.default.findOne({ email: payload.email });
+    const checkExistancy2 = yield user_model_1.default.findOne({ phoneNumber: payload.phoneNumber });
+    if (checkExistancy) {
+        throw new Error('user already exists');
+    }
+    if (checkExistancy2) {
+        throw new Error('user already exists');
+    }
+    const creating = yield tempSave_model_1.default.create(payload);
+    if (!creating) {
+        throw new Error('faild to create user');
+    }
     const transporter = nodemailer_1.default.createTransport({
         service: 'gmail',
         port: 587,
@@ -56,8 +56,11 @@ const createUserServices = (payload) => __awaiter(void 0, void 0, void 0, functi
     if (!send.response) {
         throw new Error('faild to send email');
     }
-    const credentials = Object.assign(Object.assign({}, payload), { otpCode: otpCode });
-    const verificationToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '3m' });
+    const credentials = {
+        userId: creating._id,
+        otpCode: otpCode
+    };
+    const verificationToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '10m' });
     return verificationToken;
 });
 exports.createUserServices = createUserServices;
@@ -79,19 +82,33 @@ const signUpOtpServices = (req) => __awaiter(void 0, void 0, void 0, function* (
         if ((decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.otpCode) !== ((_c = req.body) === null || _c === void 0 ? void 0 : _c.otpCode)) {
             throw new Error('invalid otp');
         }
-        const data = {
-            email: decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.email,
-            password: decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.password,
-            name: decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.name,
-            phoneNumber: decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.phoneNumber,
-            isEmailVerified: true,
-            role: 'user',
+        const findTempUser = yield tempSave_model_1.default.findById(decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.userId);
+        if (!findTempUser) {
+            throw new Error('temp user not found');
+        }
+        const newUserPayload = {
+            name: findTempUser.name,
+            email: findTempUser.email,
+            phoneNumber: findTempUser.phoneNumber,
+            password: findTempUser.password,
+            isEmailVerified: true
         };
-        const creating = yield user_model_1.default.create(data);
-        if (!creating) {
+        const creatingMainUser = yield user_model_1.default.create(newUserPayload);
+        if (!creatingMainUser) {
             throw new Error('faild to create user');
         }
-        return creating;
+        const deleting = yield tempSave_model_1.default.findByIdAndDelete(decodeUser === null || decodeUser === void 0 ? void 0 : decodeUser.userId);
+        if (!deleting) {
+            throw new Error('faild to delete temp user');
+        }
+        const credentials = {
+            name: creatingMainUser.name,
+            email: creatingMainUser.email,
+            gender: creatingMainUser.gender,
+            profileImage: creatingMainUser.profileImage,
+        };
+        const accessToken = jsonwebtoken_1.default.sign(credentials, config_1.envData.secretKey, { expiresIn: '12d' });
+        return { accessToken, data: creatingMainUser };
     }
     catch (err) {
         if (err.name === 'TokenExpiredError') {

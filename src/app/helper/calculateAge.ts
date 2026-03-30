@@ -1,5 +1,5 @@
 function calculateAge(birthDateString:Date) {
- 
+
   const birthDate = new Date(birthDateString);
   const currentDate = new Date();
  
@@ -11,7 +11,6 @@ function calculateAge(birthDateString:Date) {
     age--;
   }
 
- 
   return age;
 }
 

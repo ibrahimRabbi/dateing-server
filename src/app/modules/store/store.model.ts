@@ -4,9 +4,10 @@ import { TStore } from './store.interface';
 const storeSchema = new Schema<TStore>({
     title: {
         type: String,
-        required: [true, 'Title is required'],
-        trim: true,
-        maxlength: [200, 'Title cannot exceed 200 characters'],
+        enum : {
+            values : ['flowers' , "rings"],
+            message : `{VALUE} is not valid title`
+        }
     },
     price: {
         type: String,
@@ -28,7 +29,7 @@ const storeSchema = new Schema<TStore>({
         type: Boolean,
         default: false,
     },
-}, { timestamps: true });
+}, { timestamps: true, strict:'throw' });
 
 
 

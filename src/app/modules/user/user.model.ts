@@ -1,4 +1,4 @@
-import mongoose, { Schema } from 'mongoose';
+import mongoose, { model, Schema } from 'mongoose';
 import validator from 'validator';
 import { Taddress, Tuser } from './user.interface';
 
@@ -6,6 +6,8 @@ const addressSchema = new Schema<Taddress>({
     type: { type: String, enum: ['Point'], default: 'Point' },
     coordinates: { type: [Number], default: [0, 0] }
 }, { _id: false });
+
+
 
 const userSchema = new Schema<Tuser>({
     name: {
@@ -24,14 +26,10 @@ const userSchema = new Schema<Tuser>({
     },
 
     phoneNumber: {
-        type: Number,
-        required: [true, 'Phone number is required'],
-        validate: {
-            validator: function (value: number) {
-                return /^(\+\d{1,3}[- ]?)?\d{10}$/.test(value.toString());
-            },
-            message: 'Invalid phone number format',
-        },
+        type: String,
+        unique: true,
+        required : true
+        // match: [/^\d{11,13}$/, 'Phone number must be at least 11 digits'],
     },
 
     password: {
@@ -42,18 +40,12 @@ const userSchema = new Schema<Tuser>({
             /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/,
             'Password must include uppercase, lowercase, number, and special character'
         ],
-        select: false
+
     },
 
     profileImage: {
         type: String,
-        default: 'https://res.cloudinary.com/dymnrefpr/image/upload/v1757822614/qzvkz2mczodyvwasqtlk.jpg',
-        validate: {
-            validator: function (value: string) {
-                return /^(https?:\/\/.*\.(?:png|jpg|jpeg|gif|webp))$/.test(value);
-            },
-            message: 'Invalid profile image URL',
-        },
+        default: null
     },
 
     photos: [{
@@ -70,28 +62,26 @@ const userSchema = new Schema<Tuser>({
     address: {
         type: addressSchema,
         required: true,
-        default : {
+        default: {
             type: 'Point',
             coordinates: [0, 0]
         }
     },
 
-    birthDay: {
+    birthday: {
         type: Date,
-        
         default: null,
     },
 
-    age: { type: Number, default: null },
+    age: {
+        type: Number,
+        default: null
+    },
 
     gender: {
         type: String,
-        required: [true, 'Gender is required'],
-        enum: {
-            values: ['male', 'female'],
-            message: '{VALUE} is not a valid gender',
-        },
-        default: "male"
+        enum: ['male', 'female'],
+        default : null
     },
 
     height: {
@@ -104,34 +94,14 @@ const userSchema = new Schema<Tuser>({
             default: 'cm'
         },
         value: {
-            type: Number,
-            default: 0,
+            type: String,
+            default: '0',
         },
-    },
-
-    orientation: {
-        type: String,
-        required: [true, 'Orientation is required'],
-        enum: {
-            values: ['loseWeight', 'maintainWeight', 'gainWeight', 'notSpecified'],
-            message: '{VALUE} is not a valid orientation',
-        },
-        default: 'notSpecified'
-    },
-
-    relationshipStatus: {
-        type: String,
-        required: [true, 'Relationship status is required'],
-        enum: {
-            values: ['single', 'married', 'complicated', 'preferNotToSay', 'divorced', 'widowed', 'separated', 'inARelationship', 'engaged'],
-            message: '{VALUE} is not a valid relationship status',
-        },
-        default: 'preferNotToSay'
     },
 
     aboutMe: {
         type: String,
-        default: '',
+        default: null
     },
 
     socialLinks: {
@@ -144,11 +114,24 @@ const userSchema = new Schema<Tuser>({
         website: String,
     },
 
-    savedUser: { type: [Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    orientation: {
+        type: String,
+        enum: ['loseWeight', 'maintainWeight', 'gainWeight', 'notSpecified'],
+        default: null
+    },
 
+    relationshipStatus: {
+        type: String,
+        enum: ['single', 'married', 'complicated', 'preferNotToSay', 'divorced', 'widowed', 'separated', 'inARelationship', 'engaged'],
+        default: null
+    },
+
+    savedUser: { type: [Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
+    friends: { type: [Schema.Types.ObjectId], ref: 'usersTrees', default: [] },
     blockedUsers: [{
         type: Schema.Types.ObjectId,
         ref: 'usersTrees',
+
     }],
 
     blockedMe: [{
@@ -162,7 +145,7 @@ const userSchema = new Schema<Tuser>({
             values: ['basic', 'premium', 'trial'],
             message: '{VALUE} is not a valid plan type',
         },
-        default: 'basic'
+        default: 'trial'
     },
 
     expiredAt: {
@@ -183,8 +166,32 @@ const userSchema = new Schema<Tuser>({
         type: String,
         default: null,
     },
+    rings: {
+        type: Schema.Types.Mixed,
+        enum: {
+            values: [1, 3, 'unlimited'],
+            message: '{VALUE} is not a valid rings option',
+        },
+        default: 1,
+    },
 
-    topUp: { type: Number, default: 0 },
+    flowers: {
+        type: Schema.Types.Mixed,
+        enum: {
+            values: [1, 3, 'unlimited'],
+            message: '{VALUE} is not a valid flowers option',
+        },
+        default: 1,
+    },
+    like: { type: [Schema.Types.ObjectId], ref: 'usersTrees', default:[] },
+    likedMe : { type: [Schema.Types.ObjectId], ref: 'usersTrees', default:[] },
+    dislike: { type: [Schema.Types.ObjectId], ref: 'usersTrees', default:[] },
+    dislikedMe : { type: [Schema.Types.ObjectId], ref: 'usersTrees', default:[] },
+    fcmToken: {
+        type: String,
+        unique: true,
+        default: null,
+    },
 
     role: {
         type: String,
@@ -210,18 +217,27 @@ const userSchema = new Schema<Tuser>({
         default: true,
     },
 
+    isCompelete: {
+        type: Boolean,
+        default: true,
+    },
+
 }, { timestamps: true, strict: 'throw' });
 
 
 
+
+
 userSchema.index({ address: '2dsphere' });
-userSchema.index({ email: 1 }, { unique: true });
+// userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ phoneNumber: 1 }, { unique: true });
 userSchema.index({ role: 1 });
 userSchema.index({ isDeleted: 1 });
-userSchema.index({ planType: 1 });
+// userSchema.index({ planType: 1 });
 userSchema.index({ createdAt: -1 });
 
-const userModel = mongoose.model<Tuser>('usersTree', userSchema);
+const userModel = mongoose.model<Tuser>('usersTrees', userSchema);
+
 
 export default userModel;
+ 

@@ -6,27 +6,30 @@ import { generateOtpCode } from "../../helper/otpGenarator";
 import { templeteString } from "../../helper/emailTemplete";
 import { Request } from "express";
 import userModel from "./user.model";
+import TempuserModel from "../tempSave/tempSave.model";
 
-// const data: Tuser = {
-//         ...payload,
-//         age : calculateAge(payload?.birthDay),
-//         role: 'user',
-//     }
 
-//     data.address = {
-//         type: 'Point',
-//         coordinates: payload.address?.coordinates.reverse()
-//     }
-
-// const creating = await userModel.create(payload)
-// if (!creating) {
-//     throw new Error('faild to create user')
-// }
 
 export const createUserServices = async (payload: Tuser) => {
 
-    
     const otpCode = generateOtpCode()
+
+    const checkExistancy = await userModel.findOne({ email: payload.email });
+    const checkExistancy2 = await userModel.findOne({phoneNumber:payload.phoneNumber });
+
+    if (checkExistancy ) {
+        throw new Error('user already exists')
+    }
+
+    if (checkExistancy2 ) {
+        throw new Error('user already exists')
+    }
+
+    const creating = await TempuserModel.create(payload)
+    if (!creating) {
+        throw new Error('faild to create user')
+    }
+
 
     const transporter = nodeMailer.createTransport({
         service: 'gmail',
@@ -54,18 +57,17 @@ export const createUserServices = async (payload: Tuser) => {
     }
 
     const credentials = {
-        ...payload,
+        userId: creating._id,
         otpCode: otpCode
     }
 
-    const verificationToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '3m' })
+    const verificationToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '10m' })
     return verificationToken
 
 }
 
 
 export const signUpOtpServices = async (req: Request) => {
-
 
     try {
         const authHeader = req?.headers?.authorization;
@@ -75,13 +77,13 @@ export const signUpOtpServices = async (req: Request) => {
 
         const token = req.headers.authorization?.split(' ')[1];
 
-
         if (!token) {
             throw new Error("Unauthorized: No token provided");
         }
 
 
         const decodeUser = jwt.verify(token, envData.secretKey as string) as JwtPayload;
+
 
         if (!decodeUser) {
             throw new Error('unauthorized user')
@@ -91,20 +93,37 @@ export const signUpOtpServices = async (req: Request) => {
             throw new Error('invalid otp')
         }
 
-        const data:Partial<Tuser> = {
-            email: decodeUser?.email,
-            password: decodeUser?.password,
-            name: decodeUser?.name,
-            phoneNumber: decodeUser?.phoneNumber,
-            isEmailVerified: true,
-            role: 'user',
+        const findTempUser = await TempuserModel.findById(decodeUser?.userId);
+        if (!findTempUser) {
+            throw new Error('temp user not found')
         }
-        const creating = await userModel.create(data)
-        if (!creating) {
+
+        const newUserPayload: Partial<Tuser> = {
+            name: findTempUser.name,
+            email: findTempUser.email,
+            phoneNumber: findTempUser.phoneNumber,
+            password: findTempUser.password,
+            isEmailVerified:true
+        }
+
+        const creatingMainUser = await userModel.create(newUserPayload)
+        if (!creatingMainUser) {
             throw new Error('faild to create user')
         }
-        return creating
 
+        const deleting = await TempuserModel.findByIdAndDelete(decodeUser?.userId);
+        if (!deleting) {
+            throw new Error('faild to delete temp user')
+        }
+
+        const credentials:Partial<Tuser> = {
+            name: creatingMainUser.name,
+            email: creatingMainUser.email,
+            gender: creatingMainUser.gender,
+            profileImage : creatingMainUser.profileImage ,
+        }
+        const accessToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '12d' })
+        return { accessToken, data: creatingMainUser };
 
     } catch (err: any) {
         if (err.name === 'TokenExpiredError') {

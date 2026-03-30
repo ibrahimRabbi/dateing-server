@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteUserController = exports.getAllUserController = exports.getSavedUserController = exports.saveduserController = exports.blockUserController = exports.matchUserController = exports.getSingleUserController = exports.subscriptionController = exports.imageUploadController = exports.signUpOtpController = exports.createUserController = void 0;
+exports.singleImageUploadController = exports.multipleImageUploadController = exports.dislikeUserController = exports.likeUserController = exports.dashboardRetentionController = exports.subscriptionController = exports.deleteUserController = exports.unfriendController = exports.getAllFriendsController = exports.matchUserController = exports.getSavedUserController = exports.saveduserController = exports.removeSaveduserController = exports.unblockUserController = exports.getBlockUserController = exports.blockUserController = exports.getAllUserAdminController = exports.getDiscoverUserController = exports.getAllUserController = exports.getSingleUserController = exports.signUpOtpController = exports.createUserController = void 0;
 const user_services_1 = require("./user.services");
 const http_status_1 = __importDefault(require("http-status"));
 const catchAsync_1 = require("../../helper/catchAsync");
@@ -20,6 +20,7 @@ const user_model_1 = __importDefault(require("./user.model"));
 const subs_model_1 = __importDefault(require("../subscription/subs.model"));
 const imageUploader_1 = require("../../helper/imageUploader");
 const mongoose_1 = __importDefault(require("mongoose"));
+const purches_model_1 = __importDefault(require("../purches/purches.model"));
 exports.createUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const createUser = yield (0, user_services_1.createUserServices)(req === null || req === void 0 ? void 0 : req.body);
     if (!createUser) {
@@ -37,57 +38,11 @@ exports.signUpOtpController = (0, catchAsync_1.catchAsync)((req, res, next) => _
     if (!createUser) {
         throw new Error('faild to create user');
     }
-    res.status(http_status_1.default.OK).json({
-        success: true,
-        status: http_status_1.default.OK,
-        message: 'user created successfully',
-        token: createUser
-    });
-}));
-exports.imageUploadController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b;
-    if (!req.files || Object.keys(req.files).length === 0) {
-        throw new Error('please provide an image');
-    }
-    const imageNamePrefix = `${(_a = req === null || req === void 0 ? void 0 : req.body) === null || _a === void 0 ? void 0 : _a.title}_${Math.random().toString().split('.')[1]}`;
-    const Imagefiles = Array.isArray(req === null || req === void 0 ? void 0 : req.files) ? req.files : ((_b = req === null || req === void 0 ? void 0 : req.files) === null || _b === void 0 ? void 0 : _b.images) || [];
-    const imageUrls = yield Promise.all(Imagefiles.map((file) => __awaiter(void 0, void 0, void 0, function* () {
-        const result = yield (0, imageUploader_1.uploadImage)(file === null || file === void 0 ? void 0 : file.path, `${imageNamePrefix}`);
-        return result.secure_url;
-    })));
-    res.status(http_status_1.default.OK).json({
-        success: true,
-        status: http_status_1.default.OK,
-        message: 'image uploaded successfully',
-        data: imageUrls
-    });
-}));
-exports.subscriptionController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b;
-    const subscription = yield subs_model_1.default.findById((_a = req.body) === null || _a === void 0 ? void 0 : _a.id);
-    if (!subscription) {
-        throw new Error('subscription plan not found');
-    }
-    const value = {
-        expiredAt: new Date(Date.now() + (subscription === null || subscription === void 0 ? void 0 : subscription.duration) * 24 * 60 * 60 * 1000),
-        planType: subscription === null || subscription === void 0 ? void 0 : subscription.plan,
-        subscriptionStatus: 'active',
-        transectionId: req.body.transectionId || null
-    };
-    const findingUser = yield user_model_1.default.findByIdAndUpdate((_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id, value, { new: true, runValidators: true, context: 'query' });
-    if (!findingUser) {
-        throw new Error('faild to updated user');
-    }
-    res.status(http_status_1.default.OK).json({
-        success: true,
-        status: http_status_1.default.OK,
-        message: 'user deleted successfully',
-        data: findingUser
-    });
+    res.status(http_status_1.default.OK).json(Object.assign({ success: true, status: http_status_1.default.OK, message: 'user created successfully' }, createUser));
 }));
 exports.getSingleUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
-    const findingUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.params) === null || _a === void 0 ? void 0 : _a.id);
+    const findingUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.params) === null || _a === void 0 ? void 0 : _a.id).populate('likedMe', 'name email profileImage').populate('like', 'name email profileImage').select('-password');
     if (!findingUser) {
         throw new Error('user not found');
     }
@@ -98,17 +53,45 @@ exports.getSingleUserController = (0, catchAsync_1.catchAsync)((req, res, next) 
         data: findingUser
     });
 }));
-exports.matchUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    const myInformation = req === null || req === void 0 ? void 0 : req.user;
-    const findingUser = yield user_model_1.default.find({
+exports.getAllUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d, _e;
+    const queryData = {
+        gender: { $ne: (_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a.gender },
         isDeleted: { $ne: true },
-        blockedUsers: { $nin: [myInformation === null || myInformation === void 0 ? void 0 : myInformation._id] },
-        blockedMe: { $nin: [myInformation === null || myInformation === void 0 ? void 0 : myInformation._id] },
-        gender: { $ne: myInformation === null || myInformation === void 0 ? void 0 : myInformation.gender },
-        age: { $lte: myInformation === null || myInformation === void 0 ? void 0 : myInformation.age }, //will do modify later for better matching
-        orientation: myInformation === null || myInformation === void 0 ? void 0 : myInformation.orientation,
-        relationshipStatus: myInformation === null || myInformation === void 0 ? void 0 : myInformation.relationshipStatus,
-    });
+        role: { $ne: 'admin' },
+        blockedUsers: { $nin: [(_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id] },
+        blockedMe: { $nin: [(_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id] },
+    };
+    const pageNumber = parseInt((_d = req === null || req === void 0 ? void 0 : req.query) === null || _d === void 0 ? void 0 : _d.page) || 1;
+    const limitValue = parseInt((_e = req.query) === null || _e === void 0 ? void 0 : _e.limit) || 2;
+    const skipValue = (pageNumber - 1) * limitValue;
+    if (req.query.search) {
+        queryData.name = { $regex: req.query.search, $options: 'i' };
+        queryData.email = { $regex: req.query.search, $options: 'i' };
+    }
+    // if (req?.query?.distance) {
+    //     const distance = parseInt(req?.query?.distance as string);
+    //     if (!isNaN(distance)) {
+    //         queryData.address = {
+    //             $near: {
+    //                 $geometry: {
+    //                     type: "Point",
+    //                     coordinates: req.user?.address?.coordinates
+    //                 },
+    //                 $maxDistance: distance
+    //             }
+    //         }
+    //     }
+    // }
+    // if (req?.query?.startAgerange && req?.query?.endAgerange) {
+    //     const startAge = parseInt(req?.query?.startAgerange as string);
+    //     const endAge = parseInt(req?.query?.endAgerange as string);
+    //     if (!isNaN(startAge) && !isNaN(endAge)) {
+    //         queryData.age = { $gte: startAge, $lte: endAge };
+    //     }
+    // }
+    const findingUser = yield user_model_1.default.find(queryData).skip(skipValue).limit(limitValue).select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
+    const totalDocument = yield user_model_1.default.find(queryData).countDocuments();
     if (!findingUser) {
         throw new Error('user not found');
     }
@@ -116,19 +99,136 @@ exports.matchUserController = (0, catchAsync_1.catchAsync)((req, res, next) => _
         success: true,
         status: http_status_1.default.OK,
         message: 'all user retrived successfully',
-        data: findingUser
+        data: findingUser,
+        meta: {
+            totalDocument,
+            pageNumber: pageNumber,
+            limitValue: limitValue
+        }
+    });
+}));
+exports.getDiscoverUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
+    const pageNumber = parseInt(req.query.page) || 1;
+    const limitValue = parseInt(req.query.limit) || 10;
+    const skipValue = (pageNumber - 1) * limitValue;
+    const baseQuery = {
+        gender: { $ne: (_a = req.user) === null || _a === void 0 ? void 0 : _a.gender },
+        isDeleted: { $ne: true },
+        role: { $ne: 'admin' },
+        blockedUsers: { $nin: [(_b = req.user) === null || _b === void 0 ? void 0 : _b._id] },
+        blockedMe: { $nin: [(_c = req.user) === null || _c === void 0 ? void 0 : _c._id] }
+    };
+    const excludedIds = [
+        ...(((_d = req.user) === null || _d === void 0 ? void 0 : _d.like) || []),
+        ...(((_e = req.user) === null || _e === void 0 ? void 0 : _e.dislike) || []),
+        (_f = req.user) === null || _f === void 0 ? void 0 : _f._id
+    ].map((id) => new mongoose_1.default.Types.ObjectId(id));
+    const queryWithExclude = Object.assign(Object.assign({}, baseQuery), { _id: { $nin: excludedIds } });
+    if (req.query.search) {
+        const searchRegex = { $regex: req.query.search, $options: 'i' };
+        queryWithExclude.$or = [
+            { name: searchRegex },
+            { email: searchRegex }
+        ];
+        baseQuery.$or = [
+            { name: searchRegex },
+            { email: searchRegex }
+        ];
+    }
+    if (req.query.distance) {
+        const distance = parseInt(req.query.distance);
+        if (!isNaN(distance) && ((_h = (_g = req.user) === null || _g === void 0 ? void 0 : _g.address) === null || _h === void 0 ? void 0 : _h.coordinates)) {
+            const nearFilter = {
+                $near: {
+                    $geometry: {
+                        type: "Point",
+                        coordinates: req.user.address.coordinates
+                    },
+                    $maxDistance: distance
+                }
+            };
+            queryWithExclude.address = nearFilter;
+            baseQuery.address = nearFilter;
+        }
+    }
+    if (req.query.startAgerange && req.query.endAgerange) {
+        const startAge = parseInt(req.query.startAgerange);
+        const endAge = parseInt(req.query.endAgerange);
+        if (!isNaN(startAge) && !isNaN(endAge)) {
+            queryWithExclude.age = { $gte: startAge, $lte: endAge };
+            baseQuery.age = { $gte: startAge, $lte: endAge };
+        }
+    }
+    let findingUser = yield user_model_1.default
+        .find(queryWithExclude)
+        .skip(skipValue)
+        .limit(limitValue)
+        .select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
+    let totalDocument = yield user_model_1.default.countDocuments(queryWithExclude);
+    if (!findingUser.length) {
+        findingUser = yield user_model_1.default
+            .find(baseQuery)
+            .skip(skipValue)
+            .limit(limitValue)
+            .select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
+        totalDocument = yield user_model_1.default.countDocuments(baseQuery);
+    }
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'Users retrieved successfully',
+        data: findingUser,
+        meta: {
+            totalDocument,
+            pageNumber,
+            limitValue
+        }
+    });
+}));
+exports.getAllUserAdminController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d;
+    if (((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a.role) !== 'admin') {
+        throw new Error('unuthorized to get all users');
+    }
+    const queryData = {
+        isDeleted: { $ne: true },
+        _id: { $ne: (_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id }
+    };
+    const pageNumber = parseInt((_c = req === null || req === void 0 ? void 0 : req.query) === null || _c === void 0 ? void 0 : _c.page) || 1;
+    const limitValue = parseInt((_d = req.query) === null || _d === void 0 ? void 0 : _d.limit) || 2;
+    const skipValue = (pageNumber - 1) * limitValue;
+    if (req.query.search) {
+        queryData.name = { $regex: req.query.search, $options: 'i' };
+        queryData.email = { $regex: req.query.search, $options: 'i' };
+    }
+    const findingUser = yield user_model_1.default.find(queryData).skip(skipValue).limit(limitValue).select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
+    const totalDocument = yield user_model_1.default.find(queryData).countDocuments();
+    if (!findingUser) {
+        throw new Error('user not found');
+    }
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'all user retrived successfully',
+        data: findingUser,
+        meta: {
+            totalDocument,
+            pageNumber: pageNumber,
+            limitValue: limitValue
+        }
     });
 }));
 exports.blockUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const session = yield mongoose_1.default.startSession();
     try {
         session.startTransaction();
-        const blockingUser = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, { $addToSet: { blockedUsers: req.body.userId } }, { new: true, runValidators: true, context: 'query', session });
+        const blockingUser = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, { $addToSet: { blockedUsers: req.body.userId }, $pull: { friends: req.body.userId } }, { new: true, runValidators: true, context: 'query', session });
         if (!blockingUser) {
             throw new Error('Failed to block user');
         }
-        const updateUserBlockedMe = yield user_model_1.default.findByIdAndUpdate((_b = req === null || req === void 0 ? void 0 : req.body) === null || _b === void 0 ? void 0 : _b.userId, { $addToSet: { blockedMe: (_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id } }, { new: true, runValidators: true, context: 'query', session });
+        const updateUserBlockedMe = yield user_model_1.default.findByIdAndUpdate((_b = req === null || req === void 0 ? void 0 : req.body) === null || _b === void 0 ? void 0 : _b.userId, { $addToSet: { blockedMe: (_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id }, $pull: { friends: (_d = req === null || req === void 0 ? void 0 : req.user) === null || _d === void 0 ? void 0 : _d._id } }, { new: true, runValidators: true, context: 'query', session });
         if (!updateUserBlockedMe) {
             throw new Error('Failed to update blocked user');
         }
@@ -147,9 +247,63 @@ exports.blockUserController = (0, catchAsync_1.catchAsync)((req, res, next) => _
         throw error;
     }
 }));
+exports.getBlockUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const findingUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id).populate('blockedUsers', 'name email profileImage').select('blockedUsers');
+    if (!findingUser) {
+        throw new Error('user not found');
+    }
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'blocked users retrived successfully',
+        data: findingUser === null || findingUser === void 0 ? void 0 : findingUser.blockedUsers
+    });
+}));
+exports.unblockUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c;
+    const session = yield mongoose_1.default.startSession();
+    try {
+        session.startTransaction();
+        const unblockingUser = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, { $pull: { blockedUsers: req.body.userId } }, { new: true, runValidators: true, context: 'query', session });
+        if (!unblockingUser) {
+            throw new Error('Failed to unblock user');
+        }
+        const updateUserBlockedMe = yield user_model_1.default.findByIdAndUpdate((_b = req === null || req === void 0 ? void 0 : req.body) === null || _b === void 0 ? void 0 : _b.userId, { $pull: { blockedMe: (_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id } }, { new: true, runValidators: true, context: 'query', session });
+        if (!updateUserBlockedMe) {
+            throw new Error('Failed to unblock user');
+        }
+        yield session.commitTransaction();
+        yield session.endSession();
+        res.status(http_status_1.default.OK).json({
+            success: true,
+            status: http_status_1.default.OK,
+            message: 'User unblocked successfully',
+            data: unblockingUser
+        });
+    }
+    catch (error) {
+        yield session.abortTransaction();
+        yield session.endSession();
+        throw error;
+    }
+}));
+exports.removeSaveduserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const savedUser = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, { $pull: { savedUser: req.body.userId } }, { new: true, runValidators: true, context: 'query' });
+    if (!savedUser) {
+        throw new Error('faild to saved user');
+    }
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'remove from favoruite successfully',
+        data: savedUser
+    });
+}));
 exports.saveduserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
-    const echeckExisting = yield user_model_1.default.findOne({ savedUser: { $in: [req.body.userId] } });
+    const echeckExisting = yield user_model_1.default.findOne({ savedUser: { $in: [req.body.userId] } }).select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
     if (echeckExisting) {
         throw new Error('user already saved');
     }
@@ -166,7 +320,7 @@ exports.saveduserController = (0, catchAsync_1.catchAsync)((req, res, next) => _
 }));
 exports.getSavedUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
-    const savedUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id).populate('savedUser').select('savedUser -_id');
+    const savedUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id).populate('savedUser').select('savedUser');
     res.status(http_status_1.default.OK).json({
         success: true,
         status: http_status_1.default.OK,
@@ -174,36 +328,17 @@ exports.getSavedUserController = (0, catchAsync_1.catchAsync)((req, res, next) =
         data: savedUser
     });
 }));
-exports.getAllUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
-    const queryData = {
-        gender: { $ne: (_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a.gender },
+exports.matchUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    const myInformation = req === null || req === void 0 ? void 0 : req.user;
+    const findingUser = yield user_model_1.default.find({
         isDeleted: { $ne: true },
-        blockedUsers: { $nin: [(_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id] },
-        blockedMe: { $nin: [(_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id] },
-    };
-    if ((_d = req === null || req === void 0 ? void 0 : req.query) === null || _d === void 0 ? void 0 : _d.distance) {
-        const distance = parseInt((_e = req === null || req === void 0 ? void 0 : req.query) === null || _e === void 0 ? void 0 : _e.distance);
-        if (!isNaN(distance)) {
-            queryData.address = {
-                $near: {
-                    $geometry: {
-                        type: "Point",
-                        coordinates: (_g = (_f = req.user) === null || _f === void 0 ? void 0 : _f.address) === null || _g === void 0 ? void 0 : _g.coordinates
-                    },
-                    $maxDistance: distance
-                }
-            };
-        }
-    }
-    if (((_h = req === null || req === void 0 ? void 0 : req.query) === null || _h === void 0 ? void 0 : _h.startAgerange) && ((_j = req === null || req === void 0 ? void 0 : req.query) === null || _j === void 0 ? void 0 : _j.endAgerange)) {
-        const startAge = parseInt((_k = req === null || req === void 0 ? void 0 : req.query) === null || _k === void 0 ? void 0 : _k.startAgerange);
-        const endAge = parseInt((_l = req === null || req === void 0 ? void 0 : req.query) === null || _l === void 0 ? void 0 : _l.endAgerange);
-        if (!isNaN(startAge) && !isNaN(endAge)) {
-            queryData.age = { $gte: startAge, $lte: endAge };
-        }
-    }
-    const findingUser = yield user_model_1.default.find(queryData);
+        blockedUsers: { $nin: [myInformation === null || myInformation === void 0 ? void 0 : myInformation._id] },
+        blockedMe: { $nin: [myInformation === null || myInformation === void 0 ? void 0 : myInformation._id] },
+        gender: { $ne: myInformation === null || myInformation === void 0 ? void 0 : myInformation.gender },
+        age: { $lte: myInformation === null || myInformation === void 0 ? void 0 : myInformation.age }, //will do modify later for better matching
+        orientation: myInformation === null || myInformation === void 0 ? void 0 : myInformation.orientation,
+        relationshipStatus: myInformation === null || myInformation === void 0 ? void 0 : myInformation.relationshipStatus,
+    }).select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
     if (!findingUser) {
         throw new Error('user not found');
     }
@@ -213,6 +348,58 @@ exports.getAllUserController = (0, catchAsync_1.catchAsync)((req, res, next) => 
         message: 'all user retrived successfully',
         data: findingUser
     });
+}));
+exports.getAllFriendsController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const findingUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id).populate('friends', 'name email profileImage').select('friends');
+    if (!findingUser) {
+        throw new Error('user not found');
+    }
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'friends retrived successfully',
+        data: findingUser === null || findingUser === void 0 ? void 0 : findingUser.friends
+    });
+}));
+exports.unfriendController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const session = yield mongoose_1.default.startSession();
+    try {
+        session.startTransaction();
+        const userId = req.user._id;
+        const friendId = (_a = req.body.userId) === null || _a === void 0 ? void 0 : _a.trim();
+        if (!friendId) {
+            throw new Error('Friend ID is required');
+        }
+        const myAccount = yield user_model_1.default.findById(userId).session(session);
+        if (!myAccount) {
+            throw new Error('User not found');
+        }
+        myAccount.friends = myAccount.friends.filter((id) => id.toString() !== friendId);
+        yield myAccount.save({ session });
+        const friendAccount = yield user_model_1.default.findById(friendId).session(session);
+        if (!friendAccount) {
+            throw new Error('Friend not found');
+        }
+        friendAccount.friends = friendAccount.friends.filter((id) => id.toString() !== userId.toString());
+        yield friendAccount.save({ session });
+        const updatedUser = yield user_model_1.default.findById(userId).populate('friends', 'name email profileImage').select('friends').session(session);
+        yield session.commitTransaction();
+        res.status(http_status_1.default.OK).json({
+            success: true,
+            status: http_status_1.default.OK,
+            message: 'Unfriend successfully',
+            data: (updatedUser === null || updatedUser === void 0 ? void 0 : updatedUser.friends) || []
+        });
+    }
+    catch (error) {
+        yield session.abortTransaction();
+        throw error;
+    }
+    finally {
+        yield session.endSession();
+    }
 }));
 exports.deleteUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     var _a, _b;
@@ -228,6 +415,147 @@ exports.deleteUserController = (0, catchAsync_1.catchAsync)((req, res, next) => 
         status: http_status_1.default.OK,
         message: 'user deleted successfully',
         data: findingUser
+    });
+}));
+exports.subscriptionController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c;
+    const subscription = yield subs_model_1.default.findById((_a = req.body) === null || _a === void 0 ? void 0 : _a.id);
+    if (!subscription) {
+        throw new Error('subscription plan not found');
+    }
+    const value = {
+        expiredAt: new Date(Date.now() + (subscription === null || subscription === void 0 ? void 0 : subscription.duration) * 24 * 60 * 60 * 1000),
+        planType: subscription === null || subscription === void 0 ? void 0 : subscription.plan,
+        rings: subscription === null || subscription === void 0 ? void 0 : subscription.rings,
+        flowers: subscription === null || subscription === void 0 ? void 0 : subscription.flowers,
+        subscriptionStatus: 'active',
+        transectionId: req.body.transectionId || null
+    };
+    const findingUser = yield user_model_1.default.findByIdAndUpdate((_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id, value, { new: true, runValidators: true, context: 'query' });
+    if (!findingUser) {
+        throw new Error('faild to updated user');
+    }
+    const purchessData = {
+        purchessType: 'subscription',
+        amount: subscription.price,
+        userId: (_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id,
+        transectionId: req.body.transectionId || null,
+        isDeleted: false
+    };
+    const recordingPurchessSubcription = yield purches_model_1.default.create(purchessData);
+    if (!recordingPurchessSubcription) {
+        throw new Error('faild to create purcess record');
+    }
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'subscription purchess successfully',
+        data: findingUser
+    });
+}));
+exports.dashboardRetentionController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c;
+    const totalUserCount = yield user_model_1.default.find({ isDeleted: { $ne: true } }).countDocuments();
+    const totalAmount = yield purches_model_1.default.aggregate([
+        { $match: { isDeleted: { $ne: true } } },
+        { $group: { _id: null, total: { $sum: "$amount" } } }
+    ]);
+    const total = (_a = totalAmount[0]) === null || _a === void 0 ? void 0 : _a.total;
+    const docs = yield purches_model_1.default.find({
+        isDeleted: { $ne: true },
+        createdAt: {
+            $gte: new Date(`${(_b = req === null || req === void 0 ? void 0 : req.query) === null || _b === void 0 ? void 0 : _b.year}-01-01T00:00:00Z`),
+            $lt: new Date(`${parseInt((_c = req === null || req === void 0 ? void 0 : req.query) === null || _c === void 0 ? void 0 : _c.year) + 1}-01-01T00:00:00Z`)
+        }
+    });
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthlyEarnings = monthNames.map(m => ({ month: m, earning: 0 }));
+    docs.forEach((doc) => {
+        const monthIndex = new Date(doc.createdAt).getMonth();
+        monthlyEarnings[monthIndex].earning += doc.amount;
+    });
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'dashboard retention successfully',
+        data: monthlyEarnings,
+        retention: {
+            totalUserCount,
+            toatEarning: total
+        }
+    });
+}));
+exports.likeUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d;
+    const session = yield mongoose_1.default.startSession();
+    try {
+        session.startTransaction();
+        const updateLikeFiled = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, { $addToSet: { like: (_b = req === null || req === void 0 ? void 0 : req.body) === null || _b === void 0 ? void 0 : _b.userId } }, { new: true, runValidators: true, context: 'query', session });
+        const updateLikeMeFiled = yield user_model_1.default.findByIdAndUpdate((_c = req === null || req === void 0 ? void 0 : req.body) === null || _c === void 0 ? void 0 : _c.userId, { $addToSet: { likedMe: (_d = req === null || req === void 0 ? void 0 : req.user) === null || _d === void 0 ? void 0 : _d._id } }, { new: true, runValidators: true, context: 'query', session });
+        yield session.commitTransaction();
+        session.endSession();
+        res.status(http_status_1.default.OK).json({
+            success: true,
+            status: http_status_1.default.OK,
+            message: 'User liked successfully',
+            data: { updateLikeMeFiled, updateLikeFiled },
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+}));
+exports.dislikeUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d;
+    const session = yield mongoose_1.default.startSession();
+    try {
+        session.startTransaction();
+        const updateLikeFiled = yield user_model_1.default.findByIdAndUpdate((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id, { $addToSet: { dislike: (_b = req === null || req === void 0 ? void 0 : req.body) === null || _b === void 0 ? void 0 : _b.userId } }, { new: true, runValidators: true, context: 'query', session });
+        const updateLikeMeFiled = yield user_model_1.default.findByIdAndUpdate((_c = req === null || req === void 0 ? void 0 : req.body) === null || _c === void 0 ? void 0 : _c.userId, { $addToSet: { dislikedMe: (_d = req === null || req === void 0 ? void 0 : req.user) === null || _d === void 0 ? void 0 : _d._id } }, { new: true, runValidators: true, context: 'query', session });
+        yield session.commitTransaction();
+        session.endSession();
+        res.status(http_status_1.default.OK).json({
+            success: true,
+            status: http_status_1.default.OK,
+            message: 'User liked successfully',
+            data: { updateLikeMeFiled, updateLikeFiled },
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+}));
+exports.multipleImageUploadController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b;
+    if (!req.files || Object.keys(req.files).length === 0) {
+        throw new Error('please provide an image');
+    }
+    const imageNamePrefix = `${(_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a.name}_${Math.random().toString().split('.')[1]}`;
+    const Imagefiles = Array.isArray(req === null || req === void 0 ? void 0 : req.files) ? req.files : ((_b = req === null || req === void 0 ? void 0 : req.files) === null || _b === void 0 ? void 0 : _b.images) || [];
+    const imageUrls = yield Promise.all(Imagefiles.map((file) => __awaiter(void 0, void 0, void 0, function* () {
+        const result = yield (0, imageUploader_1.uploadImage)(file === null || file === void 0 ? void 0 : file.path, `${imageNamePrefix}`);
+        return result.secure_url;
+    })));
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'image uploaded successfully',
+        data: imageUrls
+    });
+}));
+exports.singleImageUploadController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b;
+    if (!((_a = req.file) === null || _a === void 0 ? void 0 : _a.path)) {
+        throw new Error('please provide an image');
+    }
+    const imageNamePrefix = `${(_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b.name}_${Math.random().toString().split('.')[1]}`;
+    const imagePath = req.file.path;
+    const result = yield (0, imageUploader_1.uploadImage)(imagePath, `${imageNamePrefix}`);
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'image uploaded successfully',
+        data: result.secure_url
     });
 }));
 // export const singleImageUploadController: RequestHandler = catchAsync(async (req: Request, res: Response, next: NextFunction) => {

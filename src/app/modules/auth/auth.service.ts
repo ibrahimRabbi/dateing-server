@@ -6,25 +6,34 @@ import jwt, { JwtPayload } from 'jsonwebtoken'
 import { generateOtpCode } from "../../helper/otpGenarator";
 import nodeMailer from "nodemailer";
 import { templeteString } from "../../helper/emailTemplete";
-
-
+import { Tuser } from "../user/user.interface";
+import { populate } from "dotenv";
 
 
 
 export const signInService = async (payload: TsignIn) => {
 
-    const checkExistancy = await userModel.findOne({ email: payload.email }).select('name email gender password role isDeleted');
-
+    const checkExistancy = await userModel.findOne({ email: payload.email, isDeleted:{$ne:true} }).populate('likedMe' , 'name email profileImage').populate('like' , 'name email profileImage').select('-transectionId -isDeleted -isEmailVerified -isActive');
+ 
     if (!checkExistancy) {
         throw new Error('user is not exist')
     }
-
+ 
     if (checkExistancy.password !== payload.password) {
         throw new Error('invalid password')
     }
 
     if (checkExistancy.isDeleted) {
         throw new Error('unthorized user')
+    }
+
+     const updatingFcmToken = await userModel.findByIdAndUpdate(
+        checkExistancy?._id,
+        { fcmToken: payload?.fcmToken },
+        { new: true, runValidators: true, context: 'query' }
+    )
+    if (!updatingFcmToken) {
+        throw new Error('faild to update fcm token')
     }
 
     const credentials = {
@@ -36,10 +45,10 @@ export const signInService = async (payload: TsignIn) => {
 
     if (payload.remember) {
         const accessToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '12d' })
-        return accessToken
+        return {accessToken, data: checkExistancy}
     } else {
         const accessToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '1d' })
-        return accessToken
+        return {accessToken , data: checkExistancy}
     }
 }
 
@@ -90,7 +99,6 @@ export const forgetPasswordService = async (req: Request) => {
     const verificationToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '3m' })
     return verificationToken
 
-
 }
 
 export const verifyOtpServices = async (req: Request) => {
@@ -129,38 +137,16 @@ export const verifyOtpServices = async (req: Request) => {
         throw new Error(err)
     }
 
-
-
-
-
 }
 
-export const updateUserServices = async (req: Request) => {
 
-    // const data = JSON.parse(req?.body.data)
-
-    // const imageNamePrefix = `${req?.user?.name}_${Math.random().toString().split('.')[1]}`;
-    // const imagePath = req.file?.path;
-
-    // if (imagePath) {
-    //     const result = await uploadImage(imagePath, imageNamePrefix);
-    //     data.profileImage = result.secure_url;
-    // }
+export const updateUserServices = async (req:Request, data:Partial<Tuser>) => {
 
 
-    const updating = await userModel.findByIdAndUpdate(req?.user?._id, req?.body, { new: true, runValidators: true, context: 'query' })
+    const updating = await userModel.findByIdAndUpdate(req?.user?._id, data, { new: true, runValidators: true, context: 'query' })
     if (!updating) {
         throw new Error('faild to update user')
     }
 
-    const credentials = {
-        name: updating.name,
-        email: updating.email,
-        role: updating.role,
-        gender: updating.gender
-    }
-
-    const accessToken = jwt.sign(credentials, envData.secretKey as string, { expiresIn: '12d' })
-    return accessToken
-
+    return updating
 }

@@ -21,7 +21,7 @@ const authentication = (req, res, next) => __awaiter(void 0, void 0, void 0, fun
     try {
         const authHeader = req.headers.authorization;
         if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({ message: "Unauthorized: No token provided" });
+            throw new Error("Unauthorized: No token provided");
         }
         const token = (_a = req.headers.authorization) === null || _a === void 0 ? void 0 : _a.split(' ')[1];
         if (!token) {
@@ -35,7 +35,7 @@ const authentication = (req, res, next) => __awaiter(void 0, void 0, void 0, fun
         const findUser = yield user_model_1.default.findOne({
             email: decodeUser.email,
             isDeleted: { $ne: true }
-        });
+        }).populate('likedMe', 'name email profileImage').populate('like', 'name email profileImage').select('-password -transectionId -isDeleted -isEmailVerified -isActive');
         if (!findUser) {
             throw new Error('unauthorized user');
         }

@@ -1,27 +1,42 @@
 import mongoose, { Schema } from 'mongoose';
-import { Tpost } from './post.interface';
+import { Tcomments, TLike, Tpost } from './post.interface';
 
-const commentSchema = new Schema({
-  text: {
+const commentSchema = new Schema<Tcomments>({
+  content: {
     type: String,
     required: [true, 'Comment text is required'],
     trim: true,
     minlength: [1, 'Comment must be at least 1 character long'],
     maxlength: [500, 'Comment cannot exceed 500 characters'],
   },
-  userId: {
+ commentorId: {
     type: Schema.Types.ObjectId,
     required: [true, 'User ID for comment is required'],
-    ref: 'users',
+    ref: 'usersTrees',
   }
 }, { _id: false, timestamps: true });
+
+
+
+const likeSchema = new Schema<TLike>({
+  perform: {
+    type: String,
+    enum: ['like', 'dislike'],
+    required: [true, 'Like action is required'],
+  },
+  performerId: {
+    type: Schema.Types.ObjectId,
+    required: [true, 'User ID for like is required'],
+    ref: 'usersTrees',
+  }
+}, { _id: false });
 
 
 const postSchema = new Schema<Tpost>({
   userId: {
     type: Schema.Types.ObjectId,
     required: [true, 'User ID is required'],
-    ref: 'users',
+    ref: 'usersTrees',
   },
   caption: {
     type: String,
@@ -48,6 +63,7 @@ const postSchema = new Schema<Tpost>({
       message: 'Post must have at least one image'
     }
   },
+  likes: {type : [likeSchema], default: []},
   comments: [commentSchema],
   isDeleted: {
     type: Boolean,
