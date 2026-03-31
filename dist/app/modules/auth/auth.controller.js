@@ -56,8 +56,8 @@ exports.resetPasswordController = (0, catchAsync_1.catchAsync)((req, res, next) 
     });
 }));
 exports.updateProfileController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a;
-    const data = Object.assign(Object.assign({}, req.body), { age: (0, calculateAge_1.default)((_a = req.body) === null || _a === void 0 ? void 0 : _a.birthday) });
+    var _a, _b;
+    const data = Object.assign(Object.assign({}, req.body), { age: (0, calculateAge_1.default)((_a = req.body) === null || _a === void 0 ? void 0 : _a.birthday) || ((_b = req.user) === null || _b === void 0 ? void 0 : _b.age) });
     const updating = yield (0, auth_service_1.updateUserServices)(req, data);
     if (!updating) {
         throw new Error('faild to update profile');

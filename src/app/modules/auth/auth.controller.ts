@@ -70,7 +70,7 @@ export const updateProfileController: RequestHandler = catchAsync(async (req, re
 
     const data: Tuser = {
         ...req.body,
-        age: calculateAge(req.body?.birthday),
+        age: calculateAge(req.body?.birthday) || req.user?.age,
     }
 
     const updating = await updateUserServices(req, data)
@@ -87,7 +87,6 @@ export const updateProfileController: RequestHandler = catchAsync(async (req, re
     });
 
 })
-
  
 
 export const addAddressController: RequestHandler = catchAsync(async (req, res, next) => {
