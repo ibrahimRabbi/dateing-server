@@ -5,12 +5,10 @@ import { catchAsync } from "../../helper/catchAsync";
 
 
 export const createSettingsController: RequestHandler = catchAsync(async (req, res, next) => {
-    console.log(req.user)
+    
     if (req.user.role !== 'admin') {
         throw new Error("unauthorized to create settings");
     }
-
-
 
     const createdSettings = await SettingsModel.create(req.body);
     if (!createdSettings) {
