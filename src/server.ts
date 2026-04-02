@@ -17,7 +17,7 @@ const app = express()
 const httpServer = http.createServer(app)
 export const io = new Server(httpServer, {
   cors: {
-    origin: ['http://localhost:3000', 'http://localhost:5173'],
+    origin: ['https://dashboard.miloproductionslinkdatingapp.com'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
   }
@@ -25,7 +25,7 @@ export const io = new Server(httpServer, {
 
 
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://localhost:5173','http://localhost:5174'],
+  origin: ['https://dashboard.miloproductionslinkdatingapp.com'],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   credentials: true,
 }))

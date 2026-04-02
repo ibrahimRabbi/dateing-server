@@ -87,7 +87,6 @@ export const updateProfileController: RequestHandler = catchAsync(async (req, re
     });
 
 })
- 
 
 export const addAddressController: RequestHandler = catchAsync(async (req, res, next) => {
 
