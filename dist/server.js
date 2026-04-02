@@ -29,13 +29,13 @@ const app = (0, express_1.default)();
 const httpServer = http_1.default.createServer(app);
 exports.io = new socket_io_1.Server(httpServer, {
     cors: {
-        origin: ['https://dashboard.miloproductionslinkdatingapp.com'],
+        origin: ['https://dashboard.miloproductionslinkdatingapp.com', 'http://localhost:5173'],
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
         credentials: true,
     }
 });
 app.use((0, cors_1.default)({
-    origin: ['https://dashboard.miloproductionslinkdatingapp.com'],
+    origin: ['https://dashboard.miloproductionslinkdatingapp.com', 'http://localhost:5173'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
 }));
