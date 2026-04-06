@@ -11,6 +11,7 @@ import { Server } from 'socket.io'
 import { conversationController } from './app/modules/conversation/conversation.controller'
 import { firebaseAdmin } from './app/config/firebase'
 import userModel from './app/modules/user/user.model'
+ 
 
 
 const app = express()
@@ -25,7 +26,7 @@ export const io = new Server(httpServer, {
 
 
 app.use(cors({
-  origin: ['https://dashboard.miloproductionslinkdatingapp.com','http://localhost:5173'],
+  origin: ['https://dashboard.miloproductionslinkdatingapp.com', 'http://localhost:5173'],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   credentials: true,
 }))
@@ -48,6 +49,9 @@ async function main() {
       console.log("A user connected with userId:", userId, "socketId:", socket.id);
 
       if (userId) {
+        socket.join(userId);
+        console.log(`User ${userId} joined their personal room: ${userId}`);
+
         await userModel.findByIdAndUpdate(
           userId,
           { isActive: true },
@@ -56,7 +60,6 @@ async function main() {
       }
 
       conversationController(io, socket)
-
 
       socket.on('disconnect', async () => {
         try {
@@ -76,14 +79,13 @@ async function main() {
     } catch (err: any) {
       console.log(err)
     }
-
-
   });
+
 
   httpServer.listen(envData.port, () => {
     console.log(`server in running on ${envData.port}`)
   })
-  
+
 }
 
 

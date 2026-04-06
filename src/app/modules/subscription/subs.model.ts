@@ -11,6 +11,15 @@ const subscriptionSchema = new Schema<Tsubscription>({
         unique : true,
         required: [true, 'Subscription plan is required'],
     },
+    plan_key: {
+        type: String,
+        enum: {
+            values: ['free_trial_plan', 'premium_plan', 'vip_plan'],
+            message: '{VALUE} is invalid subscription plan key',
+        },
+        unique : true,
+        required: [true, 'Subscription plan key is required'],
+    },
     duration: {
         type: Number,
         enum: {

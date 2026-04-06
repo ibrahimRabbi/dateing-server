@@ -23,7 +23,6 @@ export const conversationController = (io: Server, socket: Socket) => {
 
         if (!checkExistancy) {
             const createCoversation = await conversationModel.create(conversationData)
-
             socket.join(createCoversation._id.toString())
             socket.emit("joinedConversationRoom", { conversationId: createCoversation._id })
         } else {
@@ -32,89 +31,109 @@ export const conversationController = (io: Server, socket: Socket) => {
         }
     })
 
-    // socket.on('sendMessage', async (payload) => {
-    //     const messageData: Partial<Tmessage> = {
-    //         conversationId: payload?.conversationId,
-    //         sender: payload?.senderId,
-    //         messsage: payload?.message,
-    //         readBy: [payload.senderId]
-    //     }
-
-
-    //     const createMessage = await messageModel.create(messageData)
-    //     if (createMessage) {
-    //         io.to(payload?.conversationId).emit("receiveMessage", { messageData: createMessage });
-    //     }
-    // })
-
     socket.on('sendMessage', async (payload) => {
 
         const messageData: Partial<Tmessage> = {
             conversationId: payload?.conversationId,
             sender: payload?.senderId,
             messsage: payload?.message,
-            readBy: [payload.senderId]
+            readBy: [payload.senderId],
         }
 
         const createMessage = await messageModel.create(messageData)
 
         if (createMessage) {
+            // ✅ conversation room এ emit করো যাতে শুধু conversation এ থাকা member গুলো receiveMessage event পায়
             io.to(payload?.conversationId).emit("receiveMessage", { messageData: createMessage });
 
-            // 2️⃣ Get conversation members
             const conversation: any = await conversationModel.findById(payload?.conversationId)
 
-            // 3️⃣ Send conversation update to each member separately
+            // ✅ প্রতিটা member কে conversation list update পাঠাও
             for (const memberId of conversation.members as any) {
+                const memberIdStr = memberId.toString();
+                const isSender = memberIdStr === payload?.senderId.toString();
 
-                const unreadCount = await messageModel.countDocuments({
-                    conversationId: conversation._id,
-                    readBy: { $ne: memberId },
-                    sender: { $ne: memberId }
-                })
+                // ✅ Sender এর unreadCount = 0, receiver এর জন্য count করো
+                const unreadCount = isSender
+                    ? 0
+                    : await messageModel.countDocuments({
+                        conversationId: conversation._id,
+                        readBy: { $ne: memberId },
+                        sender: { $ne: memberId }
+                    });
 
-                // Send update to each user's personal room
-                io.to(memberId.toString()).emit("conversationUpdated", {
-                    conversationId: conversation._id,
+                // ✅ Personal room এ emit — userId দিয়ে join করা আছে তাই কাজ করবে
+                io.to(memberIdStr).emit("conversationUpdated", {
+                    conversationId: conversation._id.toString(),
                     lastMessage: createMessage,
-                    unreadCount
-                })
+                    unreadCount,
+                });
             }
         }
     })
+
+
+
+
+
 
     socket.on('getMessage', async (payload) => {
         const findConversation = await messageModel.find({ conversationId: payload?.conversationId })
         if (findConversation) {
             socket.emit("loadMessage", findConversation);
         }
-
     })
-
 }
+
+
+
 
 
 export const fetchAllConversationController = catchAsync(
     async (req: Request, res: Response, next: NextFunction) => {
 
-        const conversations = await conversationModel.find({ members: { $in: req.user?._id } }).populate('members', 'name email profileImage');
+        const conversations = await conversationModel
+            .find({ members: { $in: [req.user?._id] } })
+            .populate('members', 'name email profileImage');
 
         const conversationsWithLastMessage = await Promise.all(
             conversations.map(async (conv) => {
-                const lastMessage = await messageModel.findOne({ conversationId: conv._id }).sort({ createdAt: -1 }).lean();
+                const lastMessage = await messageModel
+                    .findOne({ conversationId: conv._id })
+                    .sort({ createdAt: -1 })
+                    .lean();
+
+                // ✅ Initial load এ unread count যোগ করো
+                const unreadCount = await messageModel.countDocuments({
+                    conversationId: conv._id,
+                    readBy: { $ne: req.user?._id },
+                    sender: { $ne: req.user?._id }
+                });
 
                 return {
                     ...conv.toObject(),
                     lastMessage: lastMessage || null,
+                    unreadCount,
                 };
             })
         );
+
+        // ✅ Latest message অনুযায়ী sort করো
+        const sorted = conversationsWithLastMessage.sort((a: any, b: any) => {
+            const timeA = a.lastMessage?.createdAt
+                ? new Date(a.lastMessage.createdAt).getTime()
+                : new Date((a as any).createdAt).getTime();
+            const timeB = b.lastMessage?.createdAt
+                ? new Date(b.lastMessage.createdAt).getTime()
+                : new Date((b as any).createdAt).getTime();
+            return timeB - timeA;
+        });
 
         res.status(status.OK).json({
             success: true,
             status: status.OK,
             message: "Conversations retrieved successfully",
-            data: conversationsWithLastMessage,
+            data: sorted,
         });
     }
 );

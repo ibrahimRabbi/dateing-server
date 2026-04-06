@@ -18,8 +18,8 @@ export const subscriptionServices = {
     return result;
   },
 
-  getSubscriptionById: async (id: string) => {
-    const result = await subscriptionModel.findOne({ _id: id, isDeleted: { $ne: true } });
+  getSubscriptionByKey: async (plan_key: string) => {
+    const result = await subscriptionModel.findOne({ plan_key, isDeleted: { $ne: true } });
     return result;
   },
 

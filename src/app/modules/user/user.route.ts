@@ -1,5 +1,5 @@
 import { Router } from "express";
-import {blockUserController, createUserController, dashboardRetentionController, deleteUserController, dislikeUserController, getAllFriendsController, getAllUserAdminController, getAllUserController, getBlockUserController, getDiscoverUserController, getSavedUserController, getSingleUserController,  likeUserController,  matchUserController, multipleImageUploadController, removeSaveduserController, saveduserController, signUpOtpController, singleImageUploadController, subscriptionController, unblockUserController, unfriendController,  } from "./user.controller";
+import {blockUserController, createUserController, dashboardRetentionController, deleteUserController, dislikeUserController, getAllFriendsController, getAllUserAdminController, getAllUserController, getBlockUserController, getDiscoverUserController, getSavedUserController, getSingleUserController,  getUserSubscriptionDataController,  likeUserController,  matchUserController, multipleImageUploadController, removeSaveduserController, saveduserController, signUpOtpController, singleImageUploadController, subscriptionController, unblockUserController, unfriendController,  } from "./user.controller";
 import { authentication } from "../../middleware/authentication";
 import { placeFile } from "../../helper/fileparser";
 
@@ -9,6 +9,7 @@ export const userRoute = Router()
 userRoute.post('/create-user', createUserController)
 userRoute.post('/signup-otp', signUpOtpController)
 userRoute.patch('/subscription', authentication, subscriptionController)
+userRoute.get('/get-subscription-status', authentication, getUserSubscriptionDataController)
 userRoute.get('/get-single-user/:id', authentication, getSingleUserController)
 userRoute.get('/get-all-user', authentication, getAllUserController)
 userRoute.get('/get-all-users', authentication, getAllUserAdminController)
@@ -26,6 +27,7 @@ userRoute.patch('/unfriend', authentication, unfriendController)
 userRoute.patch('/liked-user', authentication, likeUserController)
 userRoute.patch('/disliked-user', authentication, dislikeUserController)
 userRoute.get('/dashboard-retention', authentication, dashboardRetentionController)
+ 
 
 
 userRoute.post(

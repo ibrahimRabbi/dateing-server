@@ -50,6 +50,8 @@ function main() {
                 const userId = socket.handshake.query.userId;
                 console.log("A user connected with userId:", userId, "socketId:", socket.id);
                 if (userId) {
+                    socket.join(userId);
+                    console.log(`User ${userId} joined their personal room: ${userId}`);
                     yield user_model_1.default.findByIdAndUpdate(userId, { isActive: true }, { runValidators: true, context: "query" });
                 }
                 (0, conversation_controller_1.conversationController)(exports.io, socket);

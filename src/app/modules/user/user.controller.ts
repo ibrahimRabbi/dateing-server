@@ -62,7 +62,7 @@ export const getSingleUserController = catchAsync(async (req: Request, res: Resp
 
 export const getAllUserController = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
 
-    
+
     const queryData: any = {
         gender: { $ne: req?.user?.gender },
         isDeleted: { $ne: true },
@@ -128,15 +128,15 @@ export const getAllUserController = catchAsync(async (req: Request, res: Respons
 
 })
 
- 
+
 export const getDiscoverUserController = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
 
- 
+
     const pageNumber: number = parseInt(req.query.page as string) || 1;
     const limitValue: number = parseInt(req.query.limit as string) || 10;
     const skipValue = (pageNumber - 1) * limitValue;
 
- 
+
     const baseQuery: any = {
         gender: { $ne: req.user?.gender },
         isDeleted: { $ne: true },
@@ -145,20 +145,20 @@ export const getDiscoverUserController = catchAsync(async (req: Request, res: Re
         blockedMe: { $nin: [req.user?._id] }
     };
 
- 
+
     const excludedIds = [
         ...(req.user?.like || []),
         ...(req.user?.dislike || []),
         req.user?._id
     ].map((id: any) => new mongoose.Types.ObjectId(id));
 
-    
+
     const queryWithExclude = {
         ...baseQuery,
         _id: { $nin: excludedIds }
     };
 
-   
+
     if (req.query.search) {
         const searchRegex = { $regex: req.query.search, $options: 'i' };
         queryWithExclude.$or = [
@@ -171,7 +171,7 @@ export const getDiscoverUserController = catchAsync(async (req: Request, res: Re
         ];
     }
 
- 
+
     if (req.query.distance) {
         const distance = parseInt(req.query.distance as string);
         if (!isNaN(distance) && req.user?.address?.coordinates) {
@@ -189,7 +189,7 @@ export const getDiscoverUserController = catchAsync(async (req: Request, res: Re
         }
     }
 
- 
+
     if (req.query.startAgerange && req.query.endAgerange) {
         const startAge = parseInt(req.query.startAgerange as string);
         const endAge = parseInt(req.query.endAgerange as string);
@@ -199,7 +199,7 @@ export const getDiscoverUserController = catchAsync(async (req: Request, res: Re
         }
     }
 
- 
+
     let findingUser = await userModel
         .find(queryWithExclude)
         .skip(skipValue)
@@ -207,7 +207,7 @@ export const getDiscoverUserController = catchAsync(async (req: Request, res: Re
         .select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
 
     let totalDocument = await userModel.countDocuments(queryWithExclude);
- 
+
     if (!findingUser.length) {
         findingUser = await userModel
             .find(baseQuery)
@@ -570,7 +570,7 @@ export const deleteUserController = catchAsync(async (req: Request, res: Respons
 
 export const subscriptionController = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
 
-    const subscription = await subscriptionModel.findById(req.body?.id)
+    const subscription = await subscriptionModel.findOne({ plan_key: req.body?.plan_key });
     if (!subscription) {
         throw new Error('subscription plan not found')
     }
@@ -578,11 +578,11 @@ export const subscriptionController = catchAsync(async (req: Request, res: Respo
 
     const value: Partial<Tuser> = {
         expiredAt: new Date(Date.now() + (subscription?.duration as number) * 24 * 60 * 60 * 1000),
-        planType: subscription?.plan,
         rings: subscription?.rings,
         flowers: subscription?.flowers,
         subscriptionStatus: 'active',
-        transectionId: req.body.transectionId || null
+        planType: subscription?.plan,
+        ...req.body
     }
 
     const findingUser = await userModel.findByIdAndUpdate(req?.user?._id, value, { new: true, runValidators: true, context: 'query' });
@@ -611,6 +611,35 @@ export const subscriptionController = catchAsync(async (req: Request, res: Respo
 
 })
 
+
+export const getUserSubscriptionDataController = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
+
+    const findingUser = await userModel.findById(req?.user?._id).select('subscriptionStatus expiredAt planType').lean()
+    if (!findingUser) {
+        throw new Error('faild to find user')
+    }
+
+    const now = new Date();
+    const expiredDate = new Date(findingUser?.expiredAt as Date);
+
+    // difference in milliseconds
+   const diff: number = expiredDate.getTime() - now.getTime();
+ 
+
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+
+
+
+
+    res.status(status.OK).json({
+        success: true,
+        status: status.OK,
+        message: 'my subscription data retrived successfully',
+        data: {...findingUser, dayLeft: days, isExpired: diff <= 0 }
+    })
+
+})
 
 
 export const dashboardRetentionController = catchAsync(async (req: Request, res: Response, next: NextFunction) => {

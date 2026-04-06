@@ -1,4 +1,4 @@
-import mongoose, { model, Schema } from 'mongoose';
+import mongoose, {Schema } from 'mongoose';
 import validator from 'validator';
 import { Taddress, Tuser } from './user.interface';
 
@@ -146,6 +146,14 @@ const userSchema = new Schema<Tuser>({
             message: '{VALUE} is not a valid plan type',
         },
         default: 'trial'
+    },
+    plan_key: {
+        type: String,
+        enum: {
+            values: ['free_trial_plan', 'premium_plan', 'vip_plan'],
+            message: '{VALUE} is not a valid plan key',
+        },
+        default: 'free_trial_plan'
     },
 
     expiredAt: {

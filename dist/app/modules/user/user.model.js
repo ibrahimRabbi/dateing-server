@@ -161,6 +161,14 @@ const userSchema = new mongoose_1.Schema({
         },
         default: 'trial'
     },
+    plan_key: {
+        type: String,
+        enum: {
+            values: ['free_trial_plan', 'premium_plan', 'vip_plan'],
+            message: '{VALUE} is not a valid plan key',
+        },
+        default: 'free_trial_plan'
+    },
     expiredAt: {
         type: Date,
         default: null,

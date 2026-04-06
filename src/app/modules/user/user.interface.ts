@@ -34,6 +34,7 @@ export type Tuser = {
     blockedUsers: Types.ObjectId[];
     blockedMe: Types.ObjectId[];
     planType: 'basic' | 'premium' | 'trial';
+    plan_key : 'free_trial_plan' | 'premium_plan' | 'vip_plan';
     expiredAt: Date | null;
     subscriptionStatus: 'active' | 'inactive';
     transectionId?: string | null;

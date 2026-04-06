@@ -5,7 +5,7 @@ export const subscriptionRoute = express.Router();
 
 subscriptionRoute.post('/', subscriptionController.createSubscription);
 subscriptionRoute.get('/', subscriptionController.getAllSubscriptions);
-subscriptionRoute.get('/:id', subscriptionController.getSubscriptionById);
+subscriptionRoute.get('/:plan_key', subscriptionController.getSubscriptionByKey);
 subscriptionRoute.patch('/:id', subscriptionController.updateSubscription);
 subscriptionRoute.delete('/:id', subscriptionController.deleteSubscription);
 

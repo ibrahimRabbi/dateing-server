@@ -37,8 +37,8 @@ const getAllSubscriptions = catchAsync(async (req: Request, res: Response) => {
   });
 })
 
-const getSubscriptionById = catchAsync(async (req: Request, res: Response) => {
-  const result = await subscriptionServices.getSubscriptionById(req.params?.id);
+const getSubscriptionByKey = catchAsync(async (req: Request, res: Response) => {
+  const result = await subscriptionServices.getSubscriptionByKey(req.params?.plan_key);
   res.status(httpStatus.OK).json({
     success: true,
     status: httpStatus.OK,
@@ -80,7 +80,7 @@ const deleteSubscription = catchAsync(async (req: Request, res: Response) => {
 export const subscriptionController = {
   createSubscription,
   getAllSubscriptions,
-  getSubscriptionById,
+  getSubscriptionByKey,
   updateSubscription,
   deleteSubscription,
 };

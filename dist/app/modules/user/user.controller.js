@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.singleImageUploadController = exports.multipleImageUploadController = exports.dislikeUserController = exports.likeUserController = exports.dashboardRetentionController = exports.subscriptionController = exports.deleteUserController = exports.unfriendController = exports.getAllFriendsController = exports.matchUserController = exports.getSavedUserController = exports.saveduserController = exports.removeSaveduserController = exports.unblockUserController = exports.getBlockUserController = exports.blockUserController = exports.getAllUserAdminController = exports.getDiscoverUserController = exports.getAllUserController = exports.getSingleUserController = exports.signUpOtpController = exports.createUserController = void 0;
+exports.singleImageUploadController = exports.multipleImageUploadController = exports.dislikeUserController = exports.likeUserController = exports.dashboardRetentionController = exports.getUserSubscriptionDataController = exports.subscriptionController = exports.deleteUserController = exports.unfriendController = exports.getAllFriendsController = exports.matchUserController = exports.getSavedUserController = exports.saveduserController = exports.removeSaveduserController = exports.unblockUserController = exports.getBlockUserController = exports.blockUserController = exports.getAllUserAdminController = exports.getDiscoverUserController = exports.getAllUserController = exports.getSingleUserController = exports.signUpOtpController = exports.createUserController = void 0;
 const user_services_1 = require("./user.services");
 const http_status_1 = __importDefault(require("http-status"));
 const catchAsync_1 = require("../../helper/catchAsync");
@@ -419,18 +419,11 @@ exports.deleteUserController = (0, catchAsync_1.catchAsync)((req, res, next) => 
 }));
 exports.subscriptionController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     var _a, _b, _c;
-    const subscription = yield subs_model_1.default.findById((_a = req.body) === null || _a === void 0 ? void 0 : _a.id);
+    const subscription = yield subs_model_1.default.findOne({ plan_key: (_a = req.body) === null || _a === void 0 ? void 0 : _a.plan_key });
     if (!subscription) {
         throw new Error('subscription plan not found');
     }
-    const value = {
-        expiredAt: new Date(Date.now() + (subscription === null || subscription === void 0 ? void 0 : subscription.duration) * 24 * 60 * 60 * 1000),
-        planType: subscription === null || subscription === void 0 ? void 0 : subscription.plan,
-        rings: subscription === null || subscription === void 0 ? void 0 : subscription.rings,
-        flowers: subscription === null || subscription === void 0 ? void 0 : subscription.flowers,
-        subscriptionStatus: 'active',
-        transectionId: req.body.transectionId || null
-    };
+    const value = Object.assign({ expiredAt: new Date(Date.now() + (subscription === null || subscription === void 0 ? void 0 : subscription.duration) * 24 * 60 * 60 * 1000), rings: subscription === null || subscription === void 0 ? void 0 : subscription.rings, flowers: subscription === null || subscription === void 0 ? void 0 : subscription.flowers, subscriptionStatus: 'active', planType: subscription === null || subscription === void 0 ? void 0 : subscription.plan }, req.body);
     const findingUser = yield user_model_1.default.findByIdAndUpdate((_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id, value, { new: true, runValidators: true, context: 'query' });
     if (!findingUser) {
         throw new Error('faild to updated user');
@@ -451,6 +444,25 @@ exports.subscriptionController = (0, catchAsync_1.catchAsync)((req, res, next) =
         status: http_status_1.default.OK,
         message: 'subscription purchess successfully',
         data: findingUser
+    });
+}));
+exports.getUserSubscriptionDataController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const findingUser = yield user_model_1.default.findById((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id).select('subscriptionStatus expiredAt planType').lean();
+    if (!findingUser) {
+        throw new Error('faild to find user');
+    }
+    const now = new Date();
+    const expiredDate = new Date(findingUser === null || findingUser === void 0 ? void 0 : findingUser.expiredAt);
+    // difference in milliseconds
+    const diff = expiredDate.getTime() - now.getTime();
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+    res.status(http_status_1.default.OK).json({
+        success: true,
+        status: http_status_1.default.OK,
+        message: 'my subscription data retrived successfully',
+        data: Object.assign(Object.assign({}, findingUser), { dayLeft: days, isExpired: diff <= 0 })
     });
 }));
 exports.dashboardRetentionController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
