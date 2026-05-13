@@ -208,6 +208,7 @@ const userSchema = new mongoose_1.Schema({
     fcmToken: {
         type: String,
         unique: true,
+        sparse: true, // ✅ null হলে unique check skip করবে
         default: null,
     },
     role: {

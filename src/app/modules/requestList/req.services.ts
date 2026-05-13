@@ -14,78 +14,86 @@ export const createRequestServices = async (req: Request) => {
     const session = await mongoose.startSession();
 
     try {
-        let result: any;   
+        let result: any;
 
         await session.withTransaction(async () => {
 
             const data: TrequestList = {
-                senderId: req?.user?._id,
-                ...req.body
+                ...req.body,
+                senderId: new mongoose.Types.ObjectId(req?.user?._id),
             };
 
-            const checkBefore = await RequestListModel.findOne({ senderId: req?.user?._id, userId: req?.body?.userId }).session(session);
+            // ─── Duplicate Check ───────────────────────────────────────────
+            const checkBefore = await RequestListModel.findOne({
+                senderId: req?.user?._id,
+                userId: req?.body?.userId
+            }).session(session);
 
-            const checkBefore2 = await RequestListModel.findOne({ senderId: req?.body?.userId, userId: req?.user?._id }).session(session);
+            const checkBefore2 = await RequestListModel.findOne({
+                senderId: req?.body?.userId,
+                userId: req?.user?._id
+            }).session(session);
 
             if (checkBefore || checkBefore2) {
-                throw new Error("request already sent");
+                throw new Error("Request already sent");
             }
 
-
-
-            const gettingSentUser = await userModel.findById(req?.body?.userId).session(session);
-
-            if (!gettingSentUser?.fcmToken) {
-                throw new Error("unauthorized user to send notification");
-            }
-
+            // ─── Create Request ────────────────────────────────────────────
             result = await RequestListModel.create([data], { session });
+
             if (!result?.length) {
                 throw new Error("Failed to create request");
             }
 
-
-            const notiFictionData: Partial<Tnotification> = {
-                userId: req?.body?.userId,
-                title: "New Friend Request",
-                message: `${req?.user?.name} sent you a friend request.`,
-                type: "friend_request",
-                data: {
-                    requestId: result[0]?._id
-                },
-                navigateTo: '',
-            }
-
-
-            await sendNotification(
-                gettingSentUser?.fcmToken,
-                "New Friend Request",
-                `${req?.user?.name} sent you a friend request.`,
-                {
-                    type: "friend_request",
-                    requestId: result[0]?._id,
-                    senderId: req?.user?._id.toString(),
-                    receiverId: req?.body?.userId.toString(),
-                    navigateTo: '',
-                }
+            // ─── DB Notification (always create) ──────────────────────────
+            await NotificationModel.create(
+                [
+                    {
+                        userId: req?.body?.userId,         // receiver এর কাছে যাবে
+                        title: 'Friend Request',
+                        message: `${req?.user?.name} sent you a friend request.`,
+                        type: 'friend_request',
+                        data: {
+                            senderId: req?.user?._id,
+                            receiverId: req?.body?.userId,
+                            requestId: result[0]?._id,     // request reference
+                        },
+                        navigateTo: '',
+                    },
+                ],
+                { session }
             );
 
-            const notification = await NotificationModel.create([notiFictionData], { session });
-
-            if (!notification?.length) {
-                throw new Error("Failed to create notification");
-            }
         });
-        await session.commitTransaction();
-        session.endSession();
+
+        // ─── FCM Notification (commit এর পরে, optional) ───────────────────
+        // transaction এর বাইরে — FCM fail হলে request create affected হবে না
+        const receiverUser = await userModel.findById(req?.body?.userId).select('fcmToken');
+        if (receiverUser?.fcmToken) {
+            await sendNotification(
+                receiverUser.fcmToken,
+                'Friend Request',
+                `${req?.user?.name} sent you a friend request.`,
+                {
+                    type: 'friend_request',
+                    senderId: req?.user?._id?.toString(),
+                    requestId: result[0]?._id?.toString(),
+                    navigateTo: '',
+                }
+            ).catch((err) => {
+                // ❌ throw করো না — FCM fail হলেও response success হবে
+                console.error('FCM notification failed:', err);
+            });
+        }
+
         return result[0];
 
     } catch (error: any) {
-        // await session.abortTransaction();
-        // session.endSession();
         throw new Error(error.message || "Failed to create request");
     }
 };
+
+
 
 
 export const acceptRequestServices = async (req: Request) => {
@@ -95,81 +103,112 @@ export const acceptRequestServices = async (req: Request) => {
         session.startTransaction();
 
         const requestId = req.body?.requestId;
-        const notificationId = req.body?.notificationId
+        const notificationId = req.body?.senderId;  // ✅ frontend থেকে আলাদা আসবে
 
+        // ✅ validation
+        if (!requestId || !mongoose.Types.ObjectId.isValid(requestId)) {
+            throw new Error('Invalid or missing requestId');
+        }
+        if (!notificationId || !mongoose.Types.ObjectId.isValid(notificationId)) {
+            throw new Error('Invalid or missing notificationId');
+        }
 
+        // ─── Request খোঁজো ────────────────────────────────────────────────
         const findRequest = await RequestListModel.findById(requestId).session(session);
         if (!findRequest) {
             throw new Error('Request not found');
         }
 
-        const updateSenderField = await userModel.findByIdAndUpdate(
-            findRequest.senderId,
-            { $push: { friends: findRequest.userId } },
-            { new: true, session }
-        );
+        // ─── উভয়ের friends array update ──────────────────────────────────
+        const [updateSenderField, updateReceiverField] = await Promise.all([
+            userModel.findByIdAndUpdate(
+                findRequest.senderId,
+                { $addToSet: { friends: findRequest.userId } },
+                { new: true, session }
+            ),
+            userModel.findByIdAndUpdate(
+                findRequest.userId,
+                { $addToSet: { friends: findRequest.senderId } },
+                { new: true, session }
+            ),
+        ]);
 
-        const updateReceiverField = await userModel.findByIdAndUpdate(
-            findRequest.userId,
-            { $push: { friends: findRequest.senderId } },
-            { new: true, session }
-        );
-
-
-        const deletedRequest = await RequestListModel.findByIdAndDelete(requestId).session(session);
-        const deletedNotification = await NotificationModel.findOneAndDelete({
-            'data.requestId': new mongoose.Types.ObjectId(requestId)
-        }).session(session);
-
-
-        const senderUser = await userModel.findById(findRequest?.senderId).session(session);
-
-        if (senderUser?.fcmToken) {
-            throw new Error("unauthorized user to send notification");
+        if (!updateSenderField || !updateReceiverField) {
+            throw new Error('Sender or receiver user not found');
         }
 
-        if (senderUser?.fcmToken) {
-            await sendNotification(
-                senderUser?.fcmToken,
-                "Friend Request Accepted",
-                `${req?.user?.name} accepted your friend request.`,
-                {
-                    type: "friend_request",
-                    senderId: findRequest.userId.toString(),
-                    navigateTo: ''
-                }
-            );
-        }
-
-
-
+        // ─── DB Notification create ────────────────────────────────────────
         const notification = await NotificationModel.create(
             [
                 {
                     userId: findRequest.senderId,
-                    title: "Friend Request Accepted",
+                    title: 'Friend Request Accepted',
                     message: `${req?.user?.name} accepted your friend request.`,
-                    type: "accept_request",
+                    type: 'accept_request',
                     data: {
                         senderId: findRequest.userId,
-                        receiverId: findRequest.senderId
-                    }
-                }
+                        receiverId: findRequest.senderId,
+                        requestId: findRequest._id,
+                    },
+                    navigateTo: '',
+                },
             ],
             { session }
         );
 
         if (!notification?.length) {
-            throw new Error("Failed to create notification");
+            throw new Error('Failed to create notification');
         }
+
+        // ─── পুরনো friend_request notification delete ──────────────────────
+        // ✅ frontend থেকে আসা notificationId দিয়ে directly delete
+        const deletedNotification = await NotificationModel.findOneAndDelete(
+            {userId: notificationId },
+            { session }
+        );
+
+        if (!deletedNotification) {
+            throw new Error('Notification not found');
+        }
+
+        // ─── Request delete ────────────────────────────────────────────────
+        const deletedRequest = await RequestListModel.findByIdAndDelete(
+            requestId,
+            { session }
+        );
+
+        if (!deletedRequest) {
+            throw new Error('Failed to delete request');
+        }
+
+        // ─── Commit ───────────────────────────────────────────────────────
         await session.commitTransaction();
         session.endSession();
+
+        // ─── FCM (commit পরে, optional) ───────────────────────────────────
+        const senderUser = await userModel.findById(findRequest.senderId).select('fcmToken');
+        if (senderUser?.fcmToken) {
+            await sendNotification(
+                senderUser.fcmToken,
+                'Friend Request Accepted',
+                `${req?.user?.name} accepted your friend request.`,
+                {
+                    type: 'accept_request',
+                    senderId: findRequest.userId.toString(),
+                    requestId: requestId,
+                    navigateTo: '',
+                }
+            ).catch((err) => {
+                console.error('FCM notification failed:', err);
+            });
+        }
 
         return {
             senderUpdated: updateSenderField,
             receiverUpdated: updateReceiverField,
-            deletedRequest: deletedRequest
+            deletedRequest,
         };
+
     } catch (err: any) {
         await session.abortTransaction();
         session.endSession();

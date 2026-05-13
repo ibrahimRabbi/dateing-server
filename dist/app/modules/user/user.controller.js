@@ -54,125 +54,287 @@ exports.getSingleUserController = (0, catchAsync_1.catchAsync)((req, res, next) 
     });
 }));
 exports.getAllUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b, _c, _d, _e;
-    const queryData = {
-        gender: { $ne: (_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a.gender },
+    var _a, _b, _c, _d, _e, _f, _g;
+    const currentUserId = new mongoose_1.default.Types.ObjectId((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id);
+    const pageNumber = parseInt((_b = req === null || req === void 0 ? void 0 : req.query) === null || _b === void 0 ? void 0 : _b.page) || 1;
+    const limitValue = parseInt((_c = req.query) === null || _c === void 0 ? void 0 : _c.limit) || 2;
+    const skipValue = (pageNumber - 1) * limitValue;
+    const matchStage = {
+        _id: { $ne: currentUserId },
+        gender: { $ne: (_d = req === null || req === void 0 ? void 0 : req.user) === null || _d === void 0 ? void 0 : _d.gender },
         isDeleted: { $ne: true },
         role: { $ne: 'admin' },
-        blockedUsers: { $nin: [(_b = req === null || req === void 0 ? void 0 : req.user) === null || _b === void 0 ? void 0 : _b._id] },
-        blockedMe: { $nin: [(_c = req === null || req === void 0 ? void 0 : req.user) === null || _c === void 0 ? void 0 : _c._id] },
+        blockedUsers: { $nin: [currentUserId] },
+        blockedMe: { $nin: [currentUserId] },
     };
-    const pageNumber = parseInt((_d = req === null || req === void 0 ? void 0 : req.query) === null || _d === void 0 ? void 0 : _d.page) || 1;
-    const limitValue = parseInt((_e = req.query) === null || _e === void 0 ? void 0 : _e.limit) || 2;
-    const skipValue = (pageNumber - 1) * limitValue;
     if (req.query.search) {
-        queryData.name = { $regex: req.query.search, $options: 'i' };
-        queryData.email = { $regex: req.query.search, $options: 'i' };
+        matchStage.$or = [
+            { name: { $regex: req.query.search, $options: 'i' } },
+            { email: { $regex: req.query.search, $options: 'i' } },
+        ];
     }
-    // if (req?.query?.distance) {
-    //     const distance = parseInt(req?.query?.distance as string);
-    //     if (!isNaN(distance)) {
-    //         queryData.address = {
-    //             $near: {
-    //                 $geometry: {
-    //                     type: "Point",
-    //                     coordinates: req.user?.address?.coordinates
-    //                 },
-    //                 $maxDistance: distance
-    //             }
-    //         }
-    //     }
-    // }
-    // if (req?.query?.startAgerange && req?.query?.endAgerange) {
-    //     const startAge = parseInt(req?.query?.startAgerange as string);
-    //     const endAge = parseInt(req?.query?.endAgerange as string);
-    //     if (!isNaN(startAge) && !isNaN(endAge)) {
-    //         queryData.age = { $gte: startAge, $lte: endAge };
-    //     }
-    // }
-    const findingUser = yield user_model_1.default.find(queryData).skip(skipValue).limit(limitValue).select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
-    const totalDocument = yield user_model_1.default.find(queryData).countDocuments();
-    if (!findingUser) {
+    const pipeline = [
+        { $match: matchStage },
+        // আমি যাকে request পাঠিয়েছি
+        {
+            $lookup: {
+                from: 'requestlists', // ✅ MongoDB auto lowercase করে
+                let: { targetUserId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ['$senderId', currentUserId] },
+                                    { $eq: ['$userId', '$$targetUserId'] },
+                                ],
+                            },
+                        },
+                    },
+                ],
+                as: 'sentRequests',
+            },
+        },
+        // যে আমাকে request পাঠিয়েছে
+        {
+            $lookup: {
+                from: 'requestlists',
+                let: { targetUserId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ['$senderId', '$$targetUserId'] },
+                                    { $eq: ['$userId', currentUserId] },
+                                ],
+                            },
+                        },
+                    },
+                ],
+                as: 'receivedRequests',
+            },
+        },
+        // relationStatus set করো
+        {
+            $addFields: {
+                action: {
+                    $switch: {
+                        branches: [
+                            {
+                                case: { $in: [currentUserId, '$friends'] },
+                                then: 'friend',
+                            },
+                            {
+                                case: { $gt: [{ $size: '$sentRequests' }, 0] },
+                                then: 'requestSent',
+                            },
+                            {
+                                case: { $gt: [{ $size: '$receivedRequests' }, 0] },
+                                then: 'requestReceived',
+                            },
+                        ],
+                        default: 'none',
+                    },
+                },
+            },
+        },
+        // ✅ $unset — $addFields এর field কখনো হারাবে না
+        {
+            $unset: [
+                'password',
+                'transectionId',
+                'role',
+                'isDeleted',
+                'isEmailVerified',
+                'isActive',
+                'blockedUsers',
+                'blockedMe',
+                'sentRequests',
+                'receivedRequests',
+                'fcmToken',
+            ],
+        },
+        // একটাই query তে data + totalCount
+        {
+            $facet: {
+                data: [
+                    { $skip: skipValue },
+                    { $limit: limitValue },
+                ],
+                totalCount: [
+                    { $count: 'count' },
+                ],
+            },
+        },
+    ];
+    const result = yield user_model_1.default.aggregate(pipeline);
+    const findingUser = ((_e = result[0]) === null || _e === void 0 ? void 0 : _e.data) || [];
+    const totalDocument = ((_g = (_f = result[0]) === null || _f === void 0 ? void 0 : _f.totalCount[0]) === null || _g === void 0 ? void 0 : _g.count) || 0;
+    if (!findingUser.length) {
         throw new Error('user not found');
     }
     res.status(http_status_1.default.OK).json({
         success: true,
         status: http_status_1.default.OK,
-        message: 'all user retrived successfully',
+        message: 'all user retrieved successfully',
         data: findingUser,
         meta: {
             totalDocument,
-            pageNumber: pageNumber,
-            limitValue: limitValue
-        }
+            pageNumber,
+            limitValue,
+        },
     });
 }));
 exports.getDiscoverUserController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o;
+    const currentUserId = new mongoose_1.default.Types.ObjectId((_a = req === null || req === void 0 ? void 0 : req.user) === null || _a === void 0 ? void 0 : _a._id);
     const pageNumber = parseInt(req.query.page) || 1;
     const limitValue = parseInt(req.query.limit) || 10;
     const skipValue = (pageNumber - 1) * limitValue;
-    const baseQuery = {
-        gender: { $ne: (_a = req.user) === null || _a === void 0 ? void 0 : _a.gender },
+    // Excluded IDs — like, dislike, নিজে
+    const excludedIds = [
+        ...(((_b = req.user) === null || _b === void 0 ? void 0 : _b.like) || []),
+        ...(((_c = req.user) === null || _c === void 0 ? void 0 : _c.dislike) || []),
+        (_d = req.user) === null || _d === void 0 ? void 0 : _d._id
+    ].map((id) => new mongoose_1.default.Types.ObjectId(id));
+    // ================== Base Match (fallback) ==================
+    const baseMatch = {
+        gender: { $ne: (_e = req.user) === null || _e === void 0 ? void 0 : _e.gender },
         isDeleted: { $ne: true },
         role: { $ne: 'admin' },
-        blockedUsers: { $nin: [(_b = req.user) === null || _b === void 0 ? void 0 : _b._id] },
-        blockedMe: { $nin: [(_c = req.user) === null || _c === void 0 ? void 0 : _c._id] }
+        blockedUsers: { $nin: [currentUserId] },
+        blockedMe: { $nin: [currentUserId] },
     };
-    const excludedIds = [
-        ...(((_d = req.user) === null || _d === void 0 ? void 0 : _d.like) || []),
-        ...(((_e = req.user) === null || _e === void 0 ? void 0 : _e.dislike) || []),
-        (_f = req.user) === null || _f === void 0 ? void 0 : _f._id
-    ].map((id) => new mongoose_1.default.Types.ObjectId(id));
-    const queryWithExclude = Object.assign(Object.assign({}, baseQuery), { _id: { $nin: excludedIds } });
+    // ================== Primary Match (like/dislike excluded) ==================
+    const primaryMatch = Object.assign(Object.assign({}, baseMatch), { _id: { $nin: excludedIds } });
+    // Search filter
     if (req.query.search) {
         const searchRegex = { $regex: req.query.search, $options: 'i' };
-        queryWithExclude.$or = [
-            { name: searchRegex },
-            { email: searchRegex }
-        ];
-        baseQuery.$or = [
-            { name: searchRegex },
-            { email: searchRegex }
-        ];
+        primaryMatch.$or = [{ name: searchRegex }, { email: searchRegex }];
+        baseMatch.$or = [{ name: searchRegex }, { email: searchRegex }];
     }
+    // Distance filter
     if (req.query.distance) {
         const distance = parseInt(req.query.distance);
-        if (!isNaN(distance) && ((_h = (_g = req.user) === null || _g === void 0 ? void 0 : _g.address) === null || _h === void 0 ? void 0 : _h.coordinates)) {
+        if (!isNaN(distance) && ((_g = (_f = req.user) === null || _f === void 0 ? void 0 : _f.address) === null || _g === void 0 ? void 0 : _g.coordinates)) {
             const nearFilter = {
                 $near: {
-                    $geometry: {
-                        type: "Point",
-                        coordinates: req.user.address.coordinates
-                    },
-                    $maxDistance: distance
-                }
+                    $geometry: { type: 'Point', coordinates: req.user.address.coordinates },
+                    $maxDistance: distance,
+                },
             };
-            queryWithExclude.address = nearFilter;
-            baseQuery.address = nearFilter;
+            primaryMatch.address = nearFilter;
+            baseMatch.address = nearFilter;
         }
     }
+    // Age range filter
     if (req.query.startAgerange && req.query.endAgerange) {
         const startAge = parseInt(req.query.startAgerange);
         const endAge = parseInt(req.query.endAgerange);
         if (!isNaN(startAge) && !isNaN(endAge)) {
-            queryWithExclude.age = { $gte: startAge, $lte: endAge };
-            baseQuery.age = { $gte: startAge, $lte: endAge };
+            primaryMatch.age = { $gte: startAge, $lte: endAge };
+            baseMatch.age = { $gte: startAge, $lte: endAge };
         }
     }
-    let findingUser = yield user_model_1.default
-        .find(queryWithExclude)
-        .skip(skipValue)
-        .limit(limitValue)
-        .select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
-    let totalDocument = yield user_model_1.default.countDocuments(queryWithExclude);
+    // ================== Shared Pipeline Stages ==================
+    const sharedStages = (matchStage) => [
+        { $match: matchStage },
+        // আমি যাকে request পাঠিয়েছি
+        {
+            $lookup: {
+                from: 'requestlists',
+                let: { targetUserId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ['$senderId', currentUserId] },
+                                    { $eq: ['$userId', '$$targetUserId'] },
+                                ],
+                            },
+                        },
+                    },
+                ],
+                as: 'sentRequests',
+            },
+        },
+        // যে আমাকে request পাঠিয়েছে
+        {
+            $lookup: {
+                from: 'requestlists',
+                let: { targetUserId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ['$senderId', '$$targetUserId'] },
+                                    { $eq: ['$userId', currentUserId] },
+                                ],
+                            },
+                        },
+                    },
+                ],
+                as: 'receivedRequests',
+            },
+        },
+        // action field
+        {
+            $addFields: {
+                action: {
+                    $switch: {
+                        branches: [
+                            {
+                                case: { $in: [currentUserId, '$friends'] },
+                                then: 'friend',
+                            },
+                            {
+                                case: { $gt: [{ $size: '$sentRequests' }, 0] },
+                                then: 'requestSent',
+                            },
+                            {
+                                case: { $gt: [{ $size: '$receivedRequests' }, 0] },
+                                then: 'requestReceived',
+                            },
+                        ],
+                        default: 'none',
+                    },
+                },
+            },
+        },
+        {
+            $unset: [
+                'password',
+                'transectionId',
+                'role',
+                'isDeleted',
+                'isEmailVerified',
+                'isActive',
+                'blockedUsers',
+                'blockedMe',
+                'sentRequests',
+                'receivedRequests',
+                'fcmToken',
+            ],
+        },
+        {
+            $facet: {
+                data: [{ $skip: skipValue }, { $limit: limitValue }],
+                totalCount: [{ $count: 'count' }],
+            },
+        },
+    ];
+    // ================== Primary Query ==================
+    let result = yield user_model_1.default.aggregate(sharedStages(primaryMatch));
+    let findingUser = ((_h = result[0]) === null || _h === void 0 ? void 0 : _h.data) || [];
+    let totalDocument = ((_k = (_j = result[0]) === null || _j === void 0 ? void 0 : _j.totalCount[0]) === null || _k === void 0 ? void 0 : _k.count) || 0;
+    // ================== Fallback Query (like/dislike বাদ না দিয়ে) ==================
     if (!findingUser.length) {
-        findingUser = yield user_model_1.default
-            .find(baseQuery)
-            .skip(skipValue)
-            .limit(limitValue)
-            .select('-password -transectionId -role -isDeleted -isEmailVerified -isActive');
-        totalDocument = yield user_model_1.default.countDocuments(baseQuery);
+        result = yield user_model_1.default.aggregate(sharedStages(baseMatch));
+        findingUser = ((_l = result[0]) === null || _l === void 0 ? void 0 : _l.data) || [];
+        totalDocument = ((_o = (_m = result[0]) === null || _m === void 0 ? void 0 : _m.totalCount[0]) === null || _o === void 0 ? void 0 : _o.count) || 0;
     }
     res.status(http_status_1.default.OK).json({
         success: true,
@@ -182,8 +344,8 @@ exports.getDiscoverUserController = (0, catchAsync_1.catchAsync)((req, res, next
         meta: {
             totalDocument,
             pageNumber,
-            limitValue
-        }
+            limitValue,
+        },
     });
 }));
 exports.getAllUserAdminController = (0, catchAsync_1.catchAsync)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {

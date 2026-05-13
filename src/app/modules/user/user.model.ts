@@ -196,10 +196,11 @@ const userSchema = new Schema<Tuser>({
     dislike: { type: [Schema.Types.ObjectId], ref: 'usersTrees', default:[] },
     dislikedMe : { type: [Schema.Types.ObjectId], ref: 'usersTrees', default:[] },
     fcmToken: {
-        type: String,
-        unique: true,
-        default: null,
-    },
+    type: String,
+    unique: true,
+    sparse: true,  // ✅ null হলে unique check skip করবে
+    default: null,
+},
 
     role: {
         type: String,
